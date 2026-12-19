@@ -1,4 +1,4 @@
-const V='gym-deo-v5',SHELL=['./','index.html','style.css','manifest.json','icon.svg','js/app.js','js/util.js','js/data.js','js/store.js'];
+const V='gym-deo-v6',SHELL=['./','index.html','style.css','manifest.json','icon.svg','js/app.js','js/util.js','js/data.js','js/store.js'];
 const OK=['www.gstatic.com','cdn.jsdelivr.net','fonts.googleapis.com'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(SHELL)));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))));self.clients.claim()});

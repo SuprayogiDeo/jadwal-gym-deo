@@ -5,8 +5,12 @@ import {dstr} from './util.js';
 const cfg={apiKey:"AIzaSyA6hgU57nEREGbtk0p8p5b1t2M8TVTsEEs",authDomain:"tes-gym.firebaseapp.com",projectId:"tes-gym",storageBucket:"tes-gym.appspot.com",messagingSenderId:"267593557178",appId:"1:267593557178:web:c28bf3b997d7da8b8d0e83"};
 export const today=()=>dstr();
 // history: { [namaLatihan]: [entri] }  -> riwayat dipakai bersama lintas hari
-export const S={program:null,custom:{},history:{},daily:{date:today(),status:{}},streak:{count:0,lastDate:null},body:{}};
+export const S={program:null,custom:{},history:{},plan:{start:null,cycle:[]},ts:0,daily:{date:today(),status:{}},streak:{count:0,lastDate:null},body:{}};
 let ref,loaded=false,unsub;
+const LK='gym-local';
+const lget=()=>{try{return JSON.parse(localStorage.getItem(LK))}catch{return null}};
+const useLocal=L=>{S.program=L.program||null;S.custom=L.custom||{};S.plan=L.plan||{start:null,cycle:[]};S.ts=L.ts||0};
+{const L=lget();if(L)useLocal(L)} // cadangan lokal: program tetap ada walau cloud gagal
 function load(d){
   S.history=d.history||{};
   // migrasi dari format lama (historyLog per hari)
@@ -15,14 +19,17 @@ function load(d){
     for(const e of ex.historyLog||[]) if(typeof e.value==='number'&&!a.some(x=>x.date===e.date)) a.push(e);
   }
   S.streak=d.streak||d.streakData||{count:0,lastDate:null};
-  S.body=d.body||d.bodyMeasurements||{};S.program=d.program||null;S.custom=d.custom||{};
+  S.body=d.body||d.bodyMeasurements||{};S.program=d.program||null;S.custom=d.custom||{};S.plan=d.plan||{start:null,cycle:[]};S.ts=d.ts||0;
+  const L=lget();if(L&&L.ts>S.ts){useLocal(L);setTimeout(save,0)}
   const dl=d.daily||d.dailyStatus;
   S.daily=dl&&dl.date===today()?{date:dl.date,status:dl.status||{}}:{date:today(),status:{}};
 }
 export async function save(){
+  S.ts=Date.now();
+  try{localStorage.setItem(LK,JSON.stringify({program:S.program,custom:S.custom,plan:S.plan,ts:S.ts}))}catch{}
   if(!ref)return;
   S.daily.date=today();
-  try{await setDoc(ref,JSON.parse(JSON.stringify({history:S.history,daily:S.daily,streak:S.streak,body:S.body,program:S.program,custom:S.custom})))} // tanpa merge, agar penghapusan ikut tersimpan
+  try{await setDoc(ref,JSON.parse(JSON.stringify({history:S.history,daily:S.daily,streak:S.streak,body:S.body,program:S.program,custom:S.custom,plan:S.plan,ts:S.ts})))} // tanpa merge, agar penghapusan ikut tersimpan
   catch(e){console.error(e);window.dispatchEvent(new CustomEvent('save-error'))}
 }
 export function init(onData){

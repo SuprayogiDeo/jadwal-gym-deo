@@ -1,8 +1,10 @@
 import {$,$$,dstr,dn,weekStart,esc,toast,e1rm,download} from './util.js';
-import {PROGRAM,IMG,imgUrl,MUSCLE,CHARS,QUOTES} from './data.js';
+import {BANK,SUBM,imgUrl,muscleOf,CHARS,QUOTES} from './data.js';
 import {S,init,save,today} from './store.js';
-const prog=()=>S.program||PROGRAM,imgOf=n=>imgUrl(n)||S.custom[n]?.img||'';
-let day='Day 1',cal=new Date(),charts={},rec=null,tick=0,endAt=0,actx,page='workout';
+const prog=()=>S.program||{},dk=()=>Object.keys(prog()).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})),
+sched=d=>{const q=S.plan;if(!q?.start||!q.cycle?.length)return null;const L=q.cycle.length;return q.cycle[(((dn(d)-dn(q.start))%L)+L)%L]},
+imgOf=n=>imgUrl(n)||S.custom[n]?.img||'';
+let day='',cal=new Date(),charts={},rec=null,tick=0,endAt=0,actx,page='workout';
 const ls=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const lset=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 const hist=n=>(S.history[n]||[]).filter(e=>typeof e.value==='number');
@@ -22,21 +24,26 @@ function render(){
   if(page==='stats')renderStats();if(page==='cal')renderCal();if(page==='body')renderBody();
 }
 function renderWorkout(){
-  $('#days').innerHTML=Object.keys(prog()).map(d=>{const full=Object.keys(status(d)).length===prog()[d].ex.length;
-    return `<button data-d="${d}" class="${d===day?'on ':''}${full?'done':''}"><b>${d}</b><br><small>${prog()[d].title} ${CHARS[cur].emo}</small></button>`}).join('');
+  const ks=dk(),st0=sched(today());
+  if(!prog()[day])day=ks.includes(st0)?st0:(ks[0]||'');
+  $('#days').innerHTML=ks.map(d=>{const L=prog()[d].ex.length,full=L>0&&Object.keys(status(d)).length===L;
+    return `<button data-d="${esc(d)}" class="${d===day?'on ':''}${full?'done':''}"><b>${esc(d)}${d===st0?' 📍':''}</b><br><small>${esc(prog()[d].title||'Baru')} ${CHARS[cur].emo}</small></button>`}).join('')+'<button id="addday"><b>＋</b><br><small>Day</small></button><button id="sched"><b>🗓</b><br><small>Jadwal</small></button>';
+  const banner=st0==='rest'?'<div class="mini">😴 Hari ini jadwalnya <b>Rest Day</b>. Tetap boleh latihan kalau mau.</div>':'';
+  if(!day){$('#workout').innerHTML=banner+'<p class="muted">Belum ada Day. Tap ＋ Day, beri nama, lalu pilih latihan dari bank latihan (Push / Pull / Leg).</p>';return}
   const {title,ex}=prog()[day],st=status(day),n=Object.keys(st).length;
-  $('#workout').innerHTML=`<div class="row"><h2>${title} ${CHARS[cur].emo}</h2><button id="edit" class="btn" style="width:auto;padding:6px 12px">✏️ Edit</button></div><div class="row"><span>Progres Hari Ini</span><span>${n}/${ex.length}</span></div><div class="bar"><i style="width:${n/ex.length*100}%"></i></div>`+
+  $('#workout').innerHTML=banner+`<div class="row"><h2>${esc(title||day)} ${CHARS[cur].emo}</h2><button id="edit" class="btn" style="width:auto;padding:6px 12px">✏️ Edit</button></div>`+(ex.length?`<div class="row"><span>Progres Hari Ini</span><span>${n}/${ex.length}</span></div><div class="bar"><i style="width:${n/ex.length*100}%"></i></div>`:'<p class="muted">Belum ada latihan. Tap ✏️ Edit untuk memilih dari bank latihan.</p>')+
    ex.map((name,i)=>{const s=st[i];let info='';
     if(s?.status==='completed')info=`<b style="color:#34d399">✅ ${s.sets}${s.type==='Failure Set'?'🔥':''} set × ${s.reps} rep × ${s.value} kg</b>`;
     else if(s)info='<b style="color:#fbbf24">❌ Dilewati</b>';
     const acts=s?`<button data-a="hist" data-i="${i}">Riwayat</button><button class="" data-a="rec" data-i="${i}" style="background:#2563eb">Ubah</button><button data-a="undo" data-i="${i}" style="background:#dc2626">Urungkan</button>`
       :`<button data-a="hist" data-i="${i}">Riwayat</button><button data-a="rec" data-i="${i}" style="background:#059669">Catat</button><button data-a="skip" data-i="${i}" style="background:#d97706">Lewati</button>`;
-    return `<div class="ex"><img loading="lazy" src="${imgOf(name)}" alt="" onerror="this.style.visibility='hidden'"><div class="btns"><h4>${name}</h4>${info}<div class="acts">${acts}</div></div></div>`}).join('')+`<button id="finish" class="btn ok" ${n<ex.length?'disabled':''}>Selesaikan Latihan Hari Ini</button>`;
+    return `<div class="ex"><img loading="lazy" src="${imgOf(name)}" alt="" onerror="this.style.visibility='hidden'"><div class="btns"><h4>${esc(name)}</h4>${info}<div class="acts">${acts}</div></div></div>`}).join('')+(ex.length?`<button id="finish" class="btn ok" ${n<ex.length?'disabled':''}>Selesaikan Latihan Hari Ini</button>`:'');
 }
 function firstToday(){ // streak naik sekali per hari
   if(Object.values(S.daily.status).some(d=>Object.keys(d).length))return;
   const l=S.streak.lastDate,t=today(),diff=l?dn(t)-dn(l):null;
-  if(diff===null||diff>1)S.streak.count=1;else if(diff===1)S.streak.count++;else if(!S.streak.count)S.streak.count=1;
+  const gapRest=()=>{for(let k=1;k<diff;k++)if(sched(new Date((dn(l)+k)*864e5).toISOString().slice(0,10))!=='rest')return false;return true}; // rest day tidak memutus streak
+  if(diff===null||(diff>1&&!gapRest()))S.streak.count=1;else if(diff>=1)S.streak.count++;else if(!S.streak.count)S.streak.count=1;
   S.streak.lastDate=t;
 }
 const modal=h=>{$('#modal-body').innerHTML=h;$('#modal').classList.remove('hidden')};
@@ -81,12 +88,15 @@ $('#workout').addEventListener('click',e=>{
     delete S.daily.status[day][i];S.history[name]=(S.history[name]||[]).filter(x=>!onToday(x));save();render()}
 });
 $('#modal').addEventListener('click',e=>{if(e.target.id==='r-save')saveRec()});
-$('#days').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(b){day=b.dataset.d;renderWorkout()}});
+$('#days').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='addday'){const n=Math.max(0,...dk().map(k=>parseInt(k.replace(/\D/g,''))||0))+1;day='Day '+n;S.program={...prog(),[day]:{title:'',ex:[]}};save();renderWorkout();openEd()}
+  else if(b.id==='sched')openSch();
+  else if(b.dataset.d){day=b.dataset.d;renderWorkout()}});
 
 function renderStats(){
   const L=['Arms','Back','Chest','Core','Legs','Glutes','Shoulders'],sc=Object.fromEntries(L.map(l=>[l,0])),wk={};
   for(const [n,a] of Object.entries(S.history))for(const e of a){if(typeof e.value!=='number')continue;
-    (MUSCLE[n]||[S.custom[n]?.m]).forEach(m=>m in sc&&sc[m]++);const w=weekStart(e.date);wk[w]=(wk[w]||0)+e.value*e.sets*e.reps}
+    muscleOf(n,S.custom).forEach(m=>m in sc&&sc[m]++);const w=weekStart(e.date);wk[w]=(wk[w]||0)+e.value*e.sets*e.reps}
   chart('c-muscle',{type:'radar',data:{labels:L,datasets:[{data:L.map(l=>sc[l]),borderColor:themed(1),backgroundColor:themed(.3)}]},
    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{r:{angleLines:grid,grid,ticks:{display:false},pointLabels:{color:'#e5e7eb'},beginAtZero:true}}}});
   const ws=Object.keys(wk).sort().slice(-8);
@@ -112,26 +122,50 @@ function renderBody(){
 $('#b-metric').onchange=renderBody;
 $('#b-save').onclick=()=>{const t=S.body[today()]??={};BK.forEach(k=>{const v=parseFloat($('#b-'+k).value);if(!isNaN(v))t[k]=v});save();renderBody();toast('Pengukuran disimpan!')};
 
-// Editor program latihan
-let ed=null;const MG=['Arms','Back','Chest','Core','Legs','Glutes','Shoulders'];
-function openEd(){const o=prog()[day];ed={title:o.title,ex:[...o.ex]};edRender()}
-function edRender(){modal(`<h3>Edit ${day}</h3><label>Nama hari<input id="e-t" value="${esc(ed.title)}"></label>
- ${ed.ex.map((n,i)=>`<div class="row mini"><span>${esc(n)}</span><span style="display:flex;gap:4px"><button data-e="up" data-i="${i}">↑</button><button data-e="dn" data-i="${i}">↓</button><button data-e="rm" data-i="${i}">✕</button></span></div>`).join('')}
- <h4>Tambah latihan</h4><input id="e-n" list="lib" placeholder="Ketik atau pilih nama latihan"><datalist id="lib">${Object.keys(IMG).map(n=>`<option value="${n}">`).join('')}</datalist>
- <label>Otot (untuk latihan baru)<select id="e-m">${MG.map(m=>`<option>${m}</option>`).join('')}</select></label><input id="e-i" placeholder="URL gambar/GIF (opsional)">
- <button class="btn" data-e="add">+ Tambah</button><div class="g2"><button class="btn" data-close>Batal</button><button class="btn pri" data-e="save">Simpan</button></div>`)}
-function saveEd(){if(!ed.ex.length)return toast('Minimal 1 latihan.',true);
+// Editor Day + bank latihan
+let ed=null,sc=null;
+const bankList=(c,s)=>[...BANK[c][s],...Object.entries(S.custom).filter(([,v])=>v.cat===c&&v.sub===s).map(([n])=>n)];
+function openEd(){const o=prog()[day];ed={title:o.title,ex:[...o.ex],cat:'Push',sub:null};edRender()}
+function edRender(){const c=ed.cat,ss=Object.keys(BANK[c]),s=ed.sub=ss.includes(ed.sub)?ed.sub:ss[0];
+ modal(`<h3>Edit ${esc(day)}</h3><label>Nama Day<input id="e-t" value="${esc(ed.title)}" placeholder="mis. Chest & Tricep"></label>
+ <h4>Latihan di Day ini (${ed.ex.length})</h4>${ed.ex.map((n,i)=>`<div class="row mini"><span>${esc(n)}</span><span style="display:flex;gap:4px"><button data-e="up" data-i="${i}">↑</button><button data-e="dn" data-i="${i}">↓</button><button data-e="rm" data-i="${i}">✕</button></span></div>`).join('')||'<p class="muted">Belum ada. Pilih dari bank di bawah.</p>'}
+ <h4>Bank Latihan</h4><div class="chips">${Object.keys(BANK).map(k=>`<button data-e="cat" data-v="${k}" class="${k===c?'on':''}">${k}</button>`).join('')}</div>
+ <div class="chips">${ss.map(k=>`<button data-e="sub" data-v="${esc(k)}" class="${k===s?'on':''}">${esc(k)}</button>`).join('')}</div>
+ ${bankList(c,s).map(n=>`<div class="row mini"><span>${esc(n)}</span><button data-e="tg" data-n="${esc(n)}" style="width:48px">${ed.ex.includes(n)?'✓':'＋'}</button></div>`).join('')}
+ <input id="e-n" placeholder="Latihan lain di ${esc(s)} (opsional)"><input id="e-i" placeholder="URL gambar/GIF (opsional)"><button class="btn" data-e="add">+ Tambah ke bank &amp; Day ini</button>
+ <div class="g2"><button class="btn" data-close>Batal</button><button class="btn pri" data-e="save">Simpan</button></div><button class="btn bad" data-e="del">Hapus Day ini</button>`)}
+function saveEd(){
   const old=prog()[day],st=status(day),ns={};ed.ex.forEach((n,i)=>{const j=old.ex.indexOf(n);if(j>-1&&st[j])ns[i]=st[j]});
-  S.program=structuredClone(prog());S.program[day]={title:ed.title.trim()||day,ex:ed.ex};S.daily.status[day]=ns;save();closeModal();render();toast('Program disimpan!')}
-$('#modal').addEventListener('click',e=>{const b=e.target.closest('[data-e]');if(!b)return;
+  S.program=structuredClone(prog());S.program[day]={title:ed.title.trim(),ex:ed.ex};S.daily.status[day]=ns;save();closeModal();render();toast('Day disimpan!')}
+$('#modal').addEventListener('click',e=>{const b=e.target.closest('[data-e]');if(!b||!ed)return;
   ed.title=$('#e-t').value;const a=b.dataset.e,i=+b.dataset.i,x=ed.ex;
   if(a==='up'&&i>0)[x[i-1],x[i]]=[x[i],x[i-1]];
   else if(a==='dn'&&i<x.length-1)[x[i+1],x[i]]=[x[i],x[i+1]];
   else if(a==='rm')x.splice(i,1);
-  else if(a==='add'){const n=$('#e-n').value.trim();if(!n)return toast('Isi nama latihan.',true);if(x.includes(n))return toast('Sudah ada di hari ini.',true);
-    if(!IMG[n]&&!MUSCLE[n])S.custom[n]={m:$('#e-m').value,img:$('#e-i').value.trim()};x.push(n)}
+  else if(a==='cat'){ed.cat=b.dataset.v;ed.sub=null}
+  else if(a==='sub')ed.sub=b.dataset.v;
+  else if(a==='tg'){const n=b.dataset.n,k=x.indexOf(n);k>-1?x.splice(k,1):x.push(n)}
+  else if(a==='add'){const n=$('#e-n').value.trim();if(!n)return toast('Isi nama latihan.',true);if(x.includes(n))return toast('Sudah ada di Day ini.',true);
+    if(!muscleOf(n,S.custom).length)S.custom[n]={cat:ed.cat,sub:ed.sub,m:SUBM[ed.sub][0],img:$('#e-i').value.trim()};x.push(n)}
+  else if(a==='del'){if(!confirm(`Hapus ${day} beserta isinya?`))return;const {[day]:_,...rest}=prog();S.program=rest;S.plan.cycle=(S.plan.cycle||[]).filter(v=>v!==day);delete S.daily.status[day];day='';save();closeModal();return render()}
   else if(a==='save')return saveEd();
   edRender()});
+// Jadwal siklus (Day + Rest) dari tanggal mulai
+function openSch(){const q=S.plan||{};sc={start:q.start||today(),cycle:[...(q.cycle||[])]};schRender()}
+function schRender(){modal(`<h3>Jadwal Siklus</h3><p class="muted">Susun urutan Day dan Rest. Siklus berulang otomatis mulai dari tanggal mulai (slot 1).</p>
+ <label>Tanggal mulai<input id="s-d" type="date" value="${sc.start}"></label>
+ ${sc.cycle.map((v,i)=>`<div class="row mini"><span>${i+1}. ${v==='rest'?'😴 Rest':esc(v)+' · '+esc(prog()[v]?.title||'')}</span><span style="display:flex;gap:4px"><button data-s="up" data-i="${i}">↑</button><button data-s="dn" data-i="${i}">↓</button><button data-s="rm" data-i="${i}">✕</button></span></div>`).join('')||'<p class="muted">Belum ada slot.</p>'}
+ <div class="chips">${dk().map(k=>`<button data-s="add" data-v="${esc(k)}">＋ ${esc(k)}</button>`).join('')}<button data-s="add" data-v="rest">＋ Rest</button></div>
+ <div class="g2"><button class="btn" data-close>Batal</button><button class="btn pri" data-s="save">Simpan</button></div><button class="btn" data-s="clr">Matikan jadwal (pilih Day manual)</button>`)}
+$('#modal').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b||!sc)return;
+  sc.start=$('#s-d').value||today();const a=b.dataset.s,i=+b.dataset.i,x=sc.cycle;
+  if(a==='up'&&i>0)[x[i-1],x[i]]=[x[i],x[i-1]];
+  else if(a==='dn'&&i<x.length-1)[x[i+1],x[i]]=[x[i],x[i+1]];
+  else if(a==='rm')x.splice(i,1);
+  else if(a==='add')x.push(b.dataset.v);
+  else if(a==='clr'){S.plan={start:null,cycle:[]};save();closeModal();day='';return render()}
+  else if(a==='save'){S.plan=x.length?{start:sc.start,cycle:x}:{start:null,cycle:[]};save();closeModal();day='';toast('Jadwal disimpan!');return render()}
+  schRender()});
 // Pengaturan
 const tm=ls('timer',{m:1,s:30});$('#t-auto').checked=ls('autoTimer',false);$('#t-comm').checked=ls('commentary',true);$('#t-comm').onchange=e=>lset('commentary',e.target.checked);$('#name').value=localStorage.getItem('gymUsername')||'';
 const wm=$('#w-m'),wsec=$('#w-s');
@@ -143,7 +177,8 @@ $('#t-auto').onchange=e=>lset('autoTimer',e.target.checked);
 $('#name-save').onclick=()=>{const v=$('#name').value.trim();v?localStorage.setItem('gymUsername',v):localStorage.removeItem('gymUsername');render();toast('Nama disimpan!')};
 $('#exp-json').onclick=()=>download(`gym-backup-${today()}.json`,JSON.stringify(S),'application/json');
 $('#imp-json').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!d.history)throw 0;
-  if(!confirm('Timpa data sekarang dengan backup ini?'))return;Object.assign(S,{history:d.history,streak:d.streak||S.streak,body:d.body||{},program:d.program||null,custom:d.custom||{}});save();render();toast('Data dipulihkan!')}catch{toast('File backup tidak valid.',true)}e.target.value=''};
+  if(!confirm('Timpa data sekarang dengan backup ini?'))return;Object.assign(S,{history:d.history,streak:d.streak||S.streak,body:d.body||{},program:d.program||null,custom:d.custom||{},plan:d.plan||{start:null,cycle:[]}});save();render();toast('Data dipulihkan!')}catch{toast('File backup tidak valid.',true)}e.target.value=''};
+$('#clr-prog').onclick=()=>{if(!confirm('Kosongkan semua Day & jadwal? Riwayat latihan tetap aman.'))return;S.program={};S.plan={start:null,cycle:[]};S.daily.status={};day='';save();render()};
 $('#clear').onclick=()=>{if(!confirm('Hapus SEMUA data? Tidak bisa dibatalkan.'))return;Object.assign(S,{history:{},daily:{date:today(),status:{}},streak:{count:0,lastDate:null},body:{}});save();render()};
 
 // Timer berbasis waktu akhir (akurat saat tab di background)

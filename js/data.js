@@ -1,13 +1,26 @@
 const G='https://fitnessprogramer.com/wp-content/uploads/';
-export const PROGRAM={
- 'Day 1':{title:'Back & Tricep',ex:['Lat Pull Down','Rowing','Back Extension','Face Pull','Bar Overhead','Pushdown Overhand','Reverse Grip Pushdown']},
- 'Day 2':{title:'Chest & Bicep',ex:['Bench Press','Fly Machine','High to Low Cable','Preacher Curl','Seated DB Curl','Hammer Curl']},
- 'Day 3':{title:'Shoulder & Back',ex:['Shoulder Press','Machine Lateral Raise','Face Pull','Lat Pull Down','Rowing','Back Extension']},
- 'Day 4':{title:'Tricep & Bicep',ex:['Bar Overhead','Pushdown Overhand','Reverse Grip Pushdown','Preacher Curl','Seated DB Curl','Hammer Curl']},
- 'Day 5':{title:'Leg Day',ex:['Squat Smith Machine','Adduction','Leg Press','Calf Raises']}};
 export const IMG={'Lat Pull Down':'2021/02/Lat-Pulldown.gif','Rowing':'2021/02/Seated-Cable-Row.gif','Back Extension':'2021/06/seated-back-extension.gif','Face Pull':'2021/02/Face-Pull.gif','Bar Overhead':'2021/04/Cable-Rope-Overhead-Triceps-Extension.gif','Pushdown Overhand':'2021/02/Pushdown.gif','Reverse Grip Pushdown':'2021/06/Reverse-Grip-Pushdown.gif','Bench Press':'2021/02/Barbell-Bench-Press.gif','Fly Machine':'2021/02/Pec-Deck-Fly.gif','High to Low Cable':'2021/02/High-Cable-Crossover.gif','Preacher Curl':'2021/02/Dumbbell-Preacher-Curl.gif','Seated DB Curl':'2021/02/Seated-Incline-Dumbbell-Curl.gif','Hammer Curl':'2021/02/Hammer-Curl.gif','Shoulder Press':'2021/02/Dumbbell-Shoulder-Press.gif','Machine Lateral Raise':'2021/06/Lateral-Raise-Machine.gif','Squat Smith Machine':'2024/10/smith-machine-squat.gif','Adduction':'2021/02/HIP-ADDUCTION-MACHINE.gif','Leg Press':'2015/11/Leg-Press.gif','Calf Raises':'2022/04/Standing-Barbell-Calf-Raise.gif'};
 export const imgUrl=n=>IMG[n]?G+IMG[n]:'';
-export const MUSCLE={'Lat Pull Down':['Back'],'Rowing':['Back'],'Back Extension':['Back'],'Face Pull':['Back','Shoulders'],'Bar Overhead':['Arms'],'Pushdown Overhand':['Arms'],'Reverse Grip Pushdown':['Arms'],'Bench Press':['Chest'],'Fly Machine':['Chest'],'High to Low Cable':['Chest'],'Preacher Curl':['Arms'],'Seated DB Curl':['Arms'],'Hammer Curl':['Arms'],'Shoulder Press':['Shoulders'],'Machine Lateral Raise':['Shoulders'],'Squat Smith Machine':['Legs','Glutes'],'Adduction':['Legs'],'Leg Press':['Legs','Glutes'],'Calf Raises':['Legs']};
+export const BANK={
+ Push:{
+  Chest:['Bench Press','Incline Bench Press','DB Bench Press','Incline DB Press','Chest Press Machine','Fly Machine','High to Low Cable','Low to High Cable','Cable Fly','Push Up'],
+  Shoulders:['Shoulder Press','Machine Shoulder Press','Arnold Press','Machine Lateral Raise','DB Lateral Raise','Cable Lateral Raise','Front Raise'],
+  Triceps:['Bar Overhead','Pushdown Overhand','Reverse Grip Pushdown','Skull Crusher','Close Grip Bench Press','Tricep Dips','Tricep Kickback']},
+ Pull:{
+  Back:['Lat Pull Down','Rowing','Back Extension','Pull Up','Bent Over Row','T-Bar Row','One Arm DB Row','Straight Arm Pulldown','Chest Supported Row'],
+  'Rear Delt':['Face Pull','Reverse Fly Machine','Shrug'],
+  Biceps:['Preacher Curl','Seated DB Curl','Hammer Curl','Barbell Curl','Cable Curl','Concentration Curl']},
+ Leg:{
+  Quads:['Squat Smith Machine','Barbell Squat','Leg Press','Leg Extension','Hack Squat','Lunges','Bulgarian Split Squat'],
+  Hamstrings:['Romanian Deadlift','Leg Curl','Stiff Leg Deadlift'],
+  Glutes:['Hip Thrust','Glute Kickback','Abduction'],
+  Adductors:['Adduction'],
+  Calves:['Calf Raises','Seated Calf Raise']},
+ Core:{Core:['Plank','Crunch','Leg Raise','Cable Crunch','Russian Twist']}};
+// subgrup -> label otot untuk grafik rangkuman
+export const SUBM={Chest:['Chest'],Shoulders:['Shoulders'],Triceps:['Arms'],Back:['Back'],'Rear Delt':['Back','Shoulders'],Biceps:['Arms'],Quads:['Legs'],Hamstrings:['Legs','Glutes'],Glutes:['Glutes'],Adductors:['Legs'],Calves:['Legs'],Core:['Core']};
+export const MUSCLE={};for(const c of Object.values(BANK))for(const [s,l] of Object.entries(c))l.forEach(n=>MUSCLE[n]=SUBM[s]);
+export const muscleOf=(n,cu)=>MUSCLE[n]||(cu?.[n]?.m?[cu[n].m]:[]);
 
 export const CHARS={
  zenitsu:{name:'Zenitsu Agatsuma',emo:'⚡️',theme:'250,204,21',profile:'https://i.pinimg.com/1200x/ae/3a/41/ae3a410ee7b152111d597975ef88b2c6.jpg',skins:['https://i.pinimg.com/originals/f5/63/c4/f563c48a719f50a312fda1402288029c.gif','https://media1.tenor.com/m/p5r7Quf1vj0AAAAC/zenitsu-agatsuma.gif','https://i.pinimg.com/originals/a4/c8/92/a4c8928a6f94c9244f77c5108e438676.gif']},
