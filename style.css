@@ -1,5 +1,5 @@
 *{box-sizing:border-box}:root{--c:250,204,21}
-body{margin:0;font-family:system-ui,sans-serif;background:radial-gradient(circle at top,rgba(var(--c),.2),#111827 60%) fixed #111827;color:#d1d5db;padding:16px 16px calc(85px + env(safe-area-inset-bottom));overscroll-behavior:none}
+body{margin:0;font-family:system-ui,sans-serif;background:radial-gradient(circle at top,rgba(var(--c),.2),#111827 60%) fixed #111827;color:#d1d5db;padding:16px 16px calc(150px + env(safe-area-inset-bottom));overscroll-behavior:none}
 main,header{max-width:720px;margin:auto}header{text-align:center}h1,h2,h3{color:#fff}.hidden{display:none!important}
 .card{background:rgba(17,24,39,.85);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:16px}
 #days{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:12px}
@@ -27,3 +27,4 @@ label{display:block;font-size:.85rem;margin:8px 0}.chk{display:flex;gap:8px;alig
 .overlay{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;z-index:40;padding:16px}.overlay .card{width:100%;max-width:440px;max-height:90vh;overflow:auto;background:#1f2937}
 .pr{color:#fbbf24}.muted{color:#9ca3af;font-size:.85rem}.mini{background:rgba(0,0,0,.3);border-radius:8px;padding:8px;margin:6px 0}
 .pc{display:flex;align-items:center;gap:12px;padding:10px;margin:10px 0;border:2px solid #4b5563;border-radius:12px;cursor:pointer}.pc.on{border-color:rgb(var(--c));box-shadow:0 0 12px rgba(var(--c),.5)}.pc img{width:72px;height:72px;border-radius:50%;object-fit:cover;pointer-events:none}.pc b{pointer-events:none}
+.wheel{position:relative;display:flex;height:220px;margin:8px 0}.wheel .col{flex:1;overflow-y:scroll;scroll-snap-type:y mandatory;padding:88px 0;scrollbar-width:none;-webkit-overflow-scrolling:touch}.col::-webkit-scrollbar{display:none}.col div{height:44px;scroll-snap-align:center;display:flex;align-items:center;justify-content:center;font-size:1.4rem;color:#cbd5e1}.col small{font-size:.8rem;margin-left:5px;color:#9ca3af}.band{position:absolute;left:0;right:0;top:88px;height:44px;border-radius:10px;background:rgba(255,255,255,.12);pointer-events:none}

@@ -1,8 +1,8 @@
 import {$,$$,dstr,dn,weekStart,esc,toast,e1rm,download} from './util.js';
-import {PROGRAM,imgUrl,MUSCLE,CHARS,QUOTES} from './data.js';
+import {PROGRAM,IMG,imgUrl,MUSCLE,CHARS,QUOTES} from './data.js';
 import {S,init,save,today} from './store.js';
-const DAYS=Object.keys(PROGRAM);
-let day=DAYS[0],cal=new Date(),charts={},rec=null,tick=0,endAt=0,actx,page='workout';
+const prog=()=>S.program||PROGRAM,imgOf=n=>imgUrl(n)||S.custom[n]?.img||'';
+let day='Day 1',cal=new Date(),charts={},rec=null,tick=0,endAt=0,actx,page='workout';
 const ls=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const lset=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 const hist=n=>(S.history[n]||[]).filter(e=>typeof e.value==='number');
@@ -22,16 +22,16 @@ function render(){
   if(page==='stats')renderStats();if(page==='cal')renderCal();if(page==='body')renderBody();
 }
 function renderWorkout(){
-  $('#days').innerHTML=DAYS.map(d=>{const full=Object.keys(status(d)).length===PROGRAM[d].ex.length;
-    return `<button data-d="${d}" class="${d===day?'on ':''}${full?'done':''}"><b>${d}</b><br><small>${PROGRAM[d].title} ${CHARS[cur].emo}</small></button>`}).join('');
-  const {title,ex}=PROGRAM[day],st=status(day),n=Object.keys(st).length;
-  $('#workout').innerHTML=`<h2>${title} ${CHARS[cur].emo}</h2><div class="row"><span>Progres Hari Ini</span><span>${n}/${ex.length}</span></div><div class="bar"><i style="width:${n/ex.length*100}%"></i></div>`+
+  $('#days').innerHTML=Object.keys(prog()).map(d=>{const full=Object.keys(status(d)).length===prog()[d].ex.length;
+    return `<button data-d="${d}" class="${d===day?'on ':''}${full?'done':''}"><b>${d}</b><br><small>${prog()[d].title} ${CHARS[cur].emo}</small></button>`}).join('');
+  const {title,ex}=prog()[day],st=status(day),n=Object.keys(st).length;
+  $('#workout').innerHTML=`<div class="row"><h2>${title} ${CHARS[cur].emo}</h2><button id="edit" class="btn" style="width:auto;padding:6px 12px">✏️ Edit</button></div><div class="row"><span>Progres Hari Ini</span><span>${n}/${ex.length}</span></div><div class="bar"><i style="width:${n/ex.length*100}%"></i></div>`+
    ex.map((name,i)=>{const s=st[i];let info='';
     if(s?.status==='completed')info=`<b style="color:#34d399">✅ ${s.sets}${s.type==='Failure Set'?'🔥':''} set × ${s.reps} rep × ${s.value} kg</b>`;
     else if(s)info='<b style="color:#fbbf24">❌ Dilewati</b>';
     const acts=s?`<button data-a="hist" data-i="${i}">Riwayat</button><button class="" data-a="rec" data-i="${i}" style="background:#2563eb">Ubah</button><button data-a="undo" data-i="${i}" style="background:#dc2626">Urungkan</button>`
       :`<button data-a="hist" data-i="${i}">Riwayat</button><button data-a="rec" data-i="${i}" style="background:#059669">Catat</button><button data-a="skip" data-i="${i}" style="background:#d97706">Lewati</button>`;
-    return `<div class="ex"><img loading="lazy" src="${imgUrl(name)}" alt="" onerror="this.style.visibility='hidden'"><div class="btns"><h4>${name}</h4>${info}<div class="acts">${acts}</div></div></div>`}).join('')+`<button id="finish" class="btn ok" ${n<ex.length?'disabled':''}>Selesaikan Latihan Hari Ini</button>`;
+    return `<div class="ex"><img loading="lazy" src="${imgOf(name)}" alt="" onerror="this.style.visibility='hidden'"><div class="btns"><h4>${name}</h4>${info}<div class="acts">${acts}</div></div></div>`}).join('')+`<button id="finish" class="btn ok" ${n<ex.length?'disabled':''}>Selesaikan Latihan Hari Ini</button>`;
 }
 function firstToday(){ // streak naik sekali per hari
   if(Object.values(S.daily.status).some(d=>Object.keys(d).length))return;
@@ -44,7 +44,7 @@ const closeModal=()=>{$('#modal').classList.add('hidden');charts.h?.destroy()};
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal'||e.target.dataset.close!==undefined)closeModal()});
 
 function openRec(i){
-  const name=PROGRAM[day].ex[i],l=last(name);rec={i,name};
+  const name=prog()[day].ex[i],l=last(name);rec={i,name};
   modal(`<h3>Catat: ${name}</h3><div class="mini">Terakhir: ${l?`${l.sets} × ${l.reps} × ${l.value} kg (1RM ≈ ${e1rm(l.value,l.reps)} kg)`:'belum ada catatan'}</div>
    ${l&&l.reps>=12?'<div class="mini pr">💡 Reps terakhir ≥12, coba naikkan beban 2,5 kg.</div>':''}
    <div class="g3"><label>Set<input id="r-s" type="number" value="${l?.sets??''}"></label><label>Rep<input id="r-r" type="number" value="${l?.reps??''}"></label><label>Beban (kg)<input id="r-w" type="number" step="0.5" value="${l?.value??''}"></label></div>
@@ -65,7 +65,7 @@ function saveRec(){
   if(ls('autoTimer',false))startTimer();
 }
 function showHist(i){
-  const name=PROGRAM[day].ex[i],h=[...hist(name)].sort((a,b)=>a.date.localeCompare(b.date));
+  const name=prog()[day].ex[i],h=[...hist(name)].sort((a,b)=>a.date.localeCompare(b.date));
   modal(`<div class="row"><h3>Riwayat: ${name}</h3><button data-close style="width:auto;background:none;color:#fff;border:0;font-size:1.5rem">×</button></div>
    <div class="ch" style="height:180px"><canvas id="h"></canvas></div>
    ${h.length?[...h].reverse().map(e=>`<div class="mini"><span class="muted">${new Date(e.date).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}</span><br><b>${e.sets}${e.type==='Failure Set'?'🔥':''} × ${e.reps} × ${e.value} kg</b> <span class="muted">· 1RM ≈ ${e1rm(e.value,e.reps)}</span>${e.notes?`<br><i class="muted">"${esc(e.notes)}"</i>`:''}</div>`).join(''):'<p class="muted">Belum ada riwayat.</p>'}`);
@@ -73,7 +73,7 @@ function showHist(i){
    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:tk,grid},y:{ticks:tk,grid}}}});
 }
 $('#workout').addEventListener('click',e=>{
-  if(e.target.id==='finish')return popup();const b=e.target.closest('[data-a]');if(!b)return;const i=+b.dataset.i,name=PROGRAM[day].ex[i];
+  if(e.target.id==='finish')return popup();if(e.target.id==='edit')return openEd();const b=e.target.closest('[data-a]');if(!b)return;const i=+b.dataset.i,name=prog()[day].ex[i];
   if(b.dataset.a==='rec')openRec(i);
   else if(b.dataset.a==='hist')showHist(i);
   else if(b.dataset.a==='skip'){if(!confirm('Lewati latihan ini?'))return;firstToday();(S.daily.status[day]??={})[i]={status:'skipped'};save();render()}
@@ -84,9 +84,9 @@ $('#modal').addEventListener('click',e=>{if(e.target.id==='r-save')saveRec()});
 $('#days').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(b){day=b.dataset.d;renderWorkout()}});
 
 function renderStats(){
-  const L=['Arms','Back','Chest','Legs','Glutes','Shoulders'],sc=Object.fromEntries(L.map(l=>[l,0])),wk={};
+  const L=['Arms','Back','Chest','Core','Legs','Glutes','Shoulders'],sc=Object.fromEntries(L.map(l=>[l,0])),wk={};
   for(const [n,a] of Object.entries(S.history))for(const e of a){if(typeof e.value!=='number')continue;
-    (MUSCLE[n]||[]).forEach(m=>sc[m]++);const w=weekStart(e.date);wk[w]=(wk[w]||0)+e.value*e.sets*e.reps}
+    (MUSCLE[n]||[S.custom[n]?.m]).forEach(m=>m in sc&&sc[m]++);const w=weekStart(e.date);wk[w]=(wk[w]||0)+e.value*e.sets*e.reps}
   chart('c-muscle',{type:'radar',data:{labels:L,datasets:[{data:L.map(l=>sc[l]),borderColor:themed(1),backgroundColor:themed(.3)}]},
    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{r:{angleLines:grid,grid,ticks:{display:false},pointLabels:{color:'#e5e7eb'},beginAtZero:true}}}});
   const ws=Object.keys(wk).sort().slice(-8);
@@ -112,17 +112,38 @@ function renderBody(){
 $('#b-metric').onchange=renderBody;
 $('#b-save').onclick=()=>{const t=S.body[today()]??={};BK.forEach(k=>{const v=parseFloat($('#b-'+k).value);if(!isNaN(v))t[k]=v});save();renderBody();toast('Pengukuran disimpan!')};
 
+// Editor program latihan
+let ed=null;const MG=['Arms','Back','Chest','Core','Legs','Glutes','Shoulders'];
+function openEd(){const o=prog()[day];ed={title:o.title,ex:[...o.ex]};edRender()}
+function edRender(){modal(`<h3>Edit ${day}</h3><label>Nama hari<input id="e-t" value="${esc(ed.title)}"></label>
+ ${ed.ex.map((n,i)=>`<div class="row mini"><span>${esc(n)}</span><span style="display:flex;gap:4px"><button data-e="up" data-i="${i}">↑</button><button data-e="dn" data-i="${i}">↓</button><button data-e="rm" data-i="${i}">✕</button></span></div>`).join('')}
+ <h4>Tambah latihan</h4><input id="e-n" list="lib" placeholder="Ketik atau pilih nama latihan"><datalist id="lib">${Object.keys(IMG).map(n=>`<option value="${n}">`).join('')}</datalist>
+ <label>Otot (untuk latihan baru)<select id="e-m">${MG.map(m=>`<option>${m}</option>`).join('')}</select></label><input id="e-i" placeholder="URL gambar/GIF (opsional)">
+ <button class="btn" data-e="add">+ Tambah</button><div class="g2"><button class="btn" data-close>Batal</button><button class="btn pri" data-e="save">Simpan</button></div>`)}
+function saveEd(){if(!ed.ex.length)return toast('Minimal 1 latihan.',true);
+  const old=prog()[day],st=status(day),ns={};ed.ex.forEach((n,i)=>{const j=old.ex.indexOf(n);if(j>-1&&st[j])ns[i]=st[j]});
+  S.program=structuredClone(prog());S.program[day]={title:ed.title.trim()||day,ex:ed.ex};S.daily.status[day]=ns;save();closeModal();render();toast('Program disimpan!')}
+$('#modal').addEventListener('click',e=>{const b=e.target.closest('[data-e]');if(!b)return;
+  ed.title=$('#e-t').value;const a=b.dataset.e,i=+b.dataset.i,x=ed.ex;
+  if(a==='up'&&i>0)[x[i-1],x[i]]=[x[i],x[i-1]];
+  else if(a==='dn'&&i<x.length-1)[x[i+1],x[i]]=[x[i],x[i+1]];
+  else if(a==='rm')x.splice(i,1);
+  else if(a==='add'){const n=$('#e-n').value.trim();if(!n)return toast('Isi nama latihan.',true);if(x.includes(n))return toast('Sudah ada di hari ini.',true);
+    if(!IMG[n]&&!MUSCLE[n])S.custom[n]={m:$('#e-m').value,img:$('#e-i').value.trim()};x.push(n)}
+  else if(a==='save')return saveEd();
+  edRender()});
 // Pengaturan
-const tm=ls('timer',{m:1,s:30});$('#t-m').value=tm.m;$('#t-s').value=tm.s;$('#t-auto').checked=ls('autoTimer',false);$('#t-comm').checked=ls('commentary',true);$('#t-comm').onchange=e=>lset('commentary',e.target.checked);$('#name').value=localStorage.getItem('gymUsername')||'';
-const saveT=()=>lset('timer',{m:Math.min(59,+$('#t-m').value||0),s:Math.min(59,+$('#t-s').value||0)});
-$('#t-m').onchange=$('#t-s').onchange=saveT;$('#t-auto').onchange=e=>lset('autoTimer',e.target.checked);
+const tm=ls('timer',{m:1,s:30});$('#t-auto').checked=ls('autoTimer',false);$('#t-comm').checked=ls('commentary',true);$('#t-comm').onchange=e=>lset('commentary',e.target.checked);$('#name').value=localStorage.getItem('gymUsername')||'';
+const wm=$('#w-m'),wsec=$('#w-s');
+[[wm,'menit'],[wsec,'detik']].forEach(([c,l])=>c.innerHTML=Array.from({length:60},(_,i)=>`<div>${i}<small>${l}</small></div>`).join(''));
+const saveT=()=>lset('timer',{m:Math.round(wm.scrollTop/44),s:Math.round(wsec.scrollTop/44)});
+let wt;[wm,wsec].forEach(c=>c.addEventListener('scroll',()=>{clearTimeout(wt);wt=setTimeout(saveT,150)}));
+const setWheel=()=>requestAnimationFrame(()=>{const t=ls('timer',{m:1,s:30});wm.scrollTop=t.m*44;wsec.scrollTop=t.s*44});
+$('#t-auto').onchange=e=>lset('autoTimer',e.target.checked);
 $('#name-save').onclick=()=>{const v=$('#name').value.trim();v?localStorage.setItem('gymUsername',v):localStorage.removeItem('gymUsername');render();toast('Nama disimpan!')};
 $('#exp-json').onclick=()=>download(`gym-backup-${today()}.json`,JSON.stringify(S),'application/json');
 $('#imp-json').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!d.history)throw 0;
-  if(!confirm('Timpa data sekarang dengan backup ini?'))return;Object.assign(S,{history:d.history,streak:d.streak||S.streak,body:d.body||{}});save();render();toast('Data dipulihkan!')}catch{toast('File backup tidak valid.',true)}e.target.value=''};
-$('#exp-csv').onclick=()=>{const q=s=>`"${String(s??'').replace(/"/g,'""')}"`,r=['Latihan,Tanggal,Set,Rep,Beban,Tipe,Catatan'];
-  for(const [n,a] of Object.entries(S.history))for(const e of a)r.push([q(n),dstr(new Date(e.date)),e.sets,e.reps,e.value,q(e.type),q(e.notes)].join(','));
-  r.length>1?download('riwayat_latihan.csv',r.join('\n'),'text/csv'):toast('Belum ada data.',true)};
+  if(!confirm('Timpa data sekarang dengan backup ini?'))return;Object.assign(S,{history:d.history,streak:d.streak||S.streak,body:d.body||{},program:d.program||null,custom:d.custom||{}});save();render();toast('Data dipulihkan!')}catch{toast('File backup tidak valid.',true)}e.target.value=''};
 $('#clear').onclick=()=>{if(!confirm('Hapus SEMUA data? Tidak bisa dibatalkan.'))return;Object.assign(S,{history:{},daily:{date:today(),status:{}},streak:{count:0,lastDate:null},body:{}});save();render()};
 
 // Timer berbasis waktu akhir (akurat saat tab di background)
@@ -137,7 +158,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.daily.d
 
 $$('#tabs button').forEach(b=>b.onclick=()=>{page=b.dataset.p;
   $$('.page').forEach(p=>p.classList.toggle('hidden',p.id!=='p-'+page));$$('#tabs button').forEach(x=>x.classList.toggle('on',x===b));
-  $('#fab').classList.toggle('hidden',page!=='workout');render()});
+  $('#fab').classList.toggle('hidden',page!=='workout');render();if(page==='set')setWheel()});
 $('#tabs button').classList.add('on');
 window.addEventListener('save-error',()=>toast('Gagal menyimpan ke cloud.',true));
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(console.warn);
