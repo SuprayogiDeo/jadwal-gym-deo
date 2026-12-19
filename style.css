@@ -32,3 +32,21 @@ label{display:block;font-size:.85rem;margin:8px 0}.chk{display:flex;gap:8px;alig
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.chips button{width:auto;padding:6px 12px;border:0;border-radius:16px;background:#374151;color:#fff}.chips .on{background:rgb(var(--c));color:#000}
 .ph{width:84px;height:84px;border-radius:8px;background:#374151;display:flex;align-items:center;justify-content:center;font-size:2rem}.ex a{color:rgb(var(--c))}
 .srow{display:grid;grid-template-columns:18px 1fr 1fr 26px;gap:6px;align-items:center;margin:6px 0}.stp{display:flex;gap:2px;min-width:0}.stp button{flex:0 0 38px;padding:10px 0;border:0;border-radius:6px;background:#374151;color:#fff;font-weight:700}.stp input{width:100%;min-width:0;text-align:center}.srow input[type=checkbox]{width:22px;height:22px}.sh{font-size:.75rem;color:#9ca3af;margin-bottom:0}.fold{display:flex;justify-content:space-between;align-items:center;cursor:pointer;padding:10px 12px}
+
+body{font-size:var(--fs,16px)}
+.stat{margin:10px 0;text-align:center}.stat div{background:rgba(0,0,0,.25);border-radius:10px;padding:8px 2px}.stat b{display:block}.stat small{color:#9ca3af}
+#focus{position:fixed;inset:0;z-index:45;overflow:auto;padding:16px 16px calc(24px + env(safe-area-inset-bottom));background:radial-gradient(circle at top,rgba(var(--c),.2),#111827 60%) fixed #111827;animation:fade .2s}
+.fwrap{max-width:520px;margin:auto}.fimg{width:min(70vw,260px);height:min(70vw,260px);object-fit:cover;border-radius:14px;background:#374151;margin:8px auto;display:flex;align-items:center;justify-content:center;font-size:4rem}
+#fab{z-index:60}#toast{z-index:70}
+@keyframes fade{from{opacity:0}}@keyframes pop{from{opacity:0;transform:scale(.94)}}@keyframes up{from{opacity:0;transform:translateY(8px)}}@keyframes slide{from{opacity:0;transform:translateX(var(--d,0))}}@keyframes grow{from{width:0}}@keyframes tick{50%{transform:scale(1.3)}}
+.overlay{animation:fade .2s}.overlay .card{animation:pop .2s}.ex{animation:up .25s}.fslide{animation:slide .25s}.bar i{animation:grow .5s}.stat div{animation:up .3s}
+button,.pc{transition:transform .12s,opacity .12s,background .2s}button:active:not(:disabled){transform:scale(.95)}button:disabled{opacity:.4}
+.srow{transition:background .25s;border-radius:8px}.srow:has(input[type=checkbox]:checked){background:rgba(52,211,153,.15)}.srow input[type=checkbox]:checked{animation:tick .25s}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+html.light body{background:radial-gradient(circle at top,rgba(var(--c),.18),#f3f4f6 60%) fixed #f3f4f6;color:#374151}
+html.light h1,html.light h2,html.light h3{color:#111827}html.light .card{background:rgba(255,255,255,.92);border-color:rgba(0,0,0,.1)}
+html.light #days button{background:#e5e7eb;color:#111827}html.light input,html.light select,html.light textarea{background:#fff;color:#111827;border-color:#cbd5e1}
+html.light .ex{background:#fff;border-color:#d1d5db}html.light .ex h4{color:#111827}html.light .mini,html.light .stat div{background:rgba(0,0,0,.06)}
+html.light .overlay .card{background:#fff}html.light #tabs{background:rgba(255,255,255,.92);border-color:#d1d5db}html.light .bar{background:#d1d5db}
+html.light .muted,html.light .stat small{color:#6b7280}html.light .pr{color:#b45309}html.light .col div{color:#374151}html.light .ph,html.light .fimg,html.light .ex img{background:#e5e7eb}
+html.light #focus{background:radial-gradient(circle at top,rgba(var(--c),.18),#f3f4f6 60%) fixed #f3f4f6}html.light .pc{border-color:#d1d5db}html.light .chips button:not(.on){background:#e5e7eb;color:#111827}

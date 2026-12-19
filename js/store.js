@@ -22,7 +22,7 @@ function load(d){
   S.body=d.body||d.bodyMeasurements||{};S.program=d.program||null;S.custom=d.custom||{};S.plan=d.plan||{start:null,cycle:[]};S.ts=d.ts||0;
   const L=lget();if(L&&L.ts>S.ts){useLocal(L);setTimeout(save,0)}
   const dl=d.daily||d.dailyStatus;
-  S.daily=dl&&dl.date===today()?{date:dl.date,status:dl.status||{}}:{date:today(),status:{}};
+  S.daily=dl&&dl.date===today()?{date:dl.date,status:dl.status||{},start:dl.start,end:dl.end}:{date:today(),status:{}};
 }
 export async function save(){
   S.ts=Date.now();

@@ -4,19 +4,19 @@ import {S,init,save,today} from './store.js';
 const prog=()=>S.program||{},dk=()=>Object.keys(prog()).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})),
 sched=d=>{const q=S.plan;if(!q?.start||!q.cycle?.length)return null;const L=q.cycle.length;return q.cycle[(((dn(d)-dn(q.start))%L)+L)%L]},
 imgOf=n=>imgUrl(n)||S.custom[n]?.img||'';
-let day='',cal=new Date(),charts={},rec=null,tick=0,endAt=0,actx,page='workout';
+let fo=null,fdir=0,hh=[],day='',cal=new Date(),charts={},rec=null,tick=0,endAt=0,actx,page='workout';
 const ls=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const lset=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 const hist=n=>(S.history[n]||[]).filter(e=>typeof e.value==='number');
 const last=n=>[...hist(n)].sort((a,b)=>b.date.localeCompare(a.date))[0];
 const onToday=e=>dstr(new Date(e.date))===today();
-const open=new Set(),vol=e=>e.list?e.list.reduce((a,x)=>a+x.w*x.r,0):e.value*e.sets*e.reps;
+const fv=v=>v>=1000?(v/1000).toFixed(1).replace('.',',')+' ton':Math.round(v)+' kg',open=new Set(),vol=e=>e.list?e.list.reduce((a,x)=>a+x.w*x.r,0):e.value*e.sets*e.reps;
 const sumry=e=>{if(!e.list)return `${e.sets}${e.type==='Failure Set'?'🔥':''} set × ${e.reps} rep × ${e.value} kg`;
  const same=e.list.every(x=>x.w===e.list[0].w);
  return (same?`${e.list[0].w} kg × ${e.list.map(x=>x.r).join('/')}`:e.list.map(x=>`${x.w}×${x.r}`).join(' · ')+' kg')+(e.type==='Failure Set'?' 🔥':'')};
 const status=d=>S.daily.status[d]||{};
 const fmt=l=>`${String(Math.floor(l/60)).padStart(2,'0')}:${String(l%60).padStart(2,'0')}`;
-const grid={color:'rgba(255,255,255,.1)'},tk={color:'#9ca3af'};
+const grid={color:'rgba(128,128,128,.2)'},tk={color:'#9ca3af'};
 function chart(id,cfg){charts[id]?.destroy();charts[id]=new Chart($('#'+id),cfg)}
 const themed=a=>`rgba(${getComputedStyle(document.documentElement).getPropertyValue('--c')},${a})`;
 
@@ -27,6 +27,9 @@ function render(){
   renderWorkout();
   if(page==='stats')renderStats();if(page==='cal')renderCal();if(page==='body')renderBody();
 }
+const summ=()=>{const st=Object.values(status(day)).filter(x=>x.status==='completed'),v=st.reduce((a,x)=>a+vol(x),0),
+  m=S.daily.start?Math.max(1,Math.round(((S.daily.end?Date.parse(S.daily.end):Date.now())-Date.parse(S.daily.start))/6e4)):0;
+  return `<div class="g3 stat"><div><b>⏱ ${m?m+' mnt':'–'}</b><small>durasi</small></div><div><b>📦 ${fv(v)}</b><small>volume</small></div><div><b>🏆 ${st.filter(x=>x.pr).length}</b><small>PR hari ini</small></div></div><button id="fstart" class="btn pri">▶ Mulai Mode Fokus</button>`};
 function renderWorkout(){
   if(!dk().length){S.program={'Day 1':{title:'',ex:[]}};save()}
   const ks=dk(),st0=sched(today());
@@ -36,7 +39,7 @@ function renderWorkout(){
   const banner=st0==='rest'?'<div class="mini">😴 Hari ini jadwalnya <b>Rest Day</b>. Tetap boleh latihan kalau mau.</div>':'';
   if(!day){$('#workout').innerHTML=banner+'<p class="muted">Belum ada Day. Tap ＋ Day, beri nama, lalu pilih latihan dari bank latihan (Push / Pull / Leg).</p>';return}
   const {title,ex}=prog()[day],st=status(day),n=Object.keys(st).length;
-  $('#workout').innerHTML=banner+`<div class="row"><h2>${esc(title||day)} ${CHARS[cur].emo}</h2><button id="edit" class="btn" style="width:auto;padding:6px 12px">✏️ Edit</button></div>`+(ex.length?`<div class="row"><span>Progres Hari Ini</span><span>${n}/${ex.length}</span></div><div class="bar"><i style="width:${n/ex.length*100}%"></i></div>`:'<p class="muted">Belum ada latihan. Tap ✏️ Edit untuk memilih dari bank latihan.</p>')+
+  $('#workout').innerHTML=banner+`<div class="row"><h2>${esc(title||day)} ${CHARS[cur].emo}</h2><button id="edit" class="btn" style="width:auto;padding:6px 12px">✏️ Edit</button></div>`+(ex.length?summ()+`<div class="row"><span>Progres Hari Ini</span><span>${n}/${ex.length}</span></div><div class="bar"><i style="width:${n/ex.length*100}%"></i></div>`:'<p class="muted">Belum ada latihan. Tap ✏️ Edit untuk memilih dari bank latihan.</p>')+
    ex.map((name,i)=>{const s=st[i];let info='';
     if(s?.status==='completed'&&!open.has(day+i))return `<div class="ex fold" data-a="open" data-i="${i}"><span>✅ <b>${esc(name)}</b> · ${sumry(s)}</span><span>▾</span></div>`;
     if(s?.status==='completed')info=`<b style="color:#34d399">✅ ${sumry(s)}</b>`;
@@ -57,51 +60,70 @@ const modal=h=>{$('#modal-body').innerHTML=h;$('#modal').classList.remove('hidde
 const closeModal=()=>{$('#modal').classList.add('hidden');charts.h?.destroy()};
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal'||e.target.dataset.close!==undefined)closeModal()});
 
-function openRec(i){const name=prog()[day].ex[i],s=status(day)[i],done=s?.status==='completed',l=done?s:last(name);
+function loadRec(i){const name=prog()[day].ex[i],s=status(day)[i],done=s?.status==='completed',l=done?s:last(name);
   const rows=l?(l.list?l.list.map(x=>({w:x.w,r:x.r,ok:done})):Array.from({length:l.sets||1},()=>({w:l.value,r:l.reps,ok:done}))):[{w:'',r:'',ok:false}];
-  rec={i,name,rows,notes:done?(s.notes||''):'',f:done&&s.type==='Failure Set'};recRender()}
-function recRender(){const {name,rows}=rec,l=last(name),pr=Math.max(0,...hist(name).map(e=>e.value)),st=ls('wstep',2.5),up=l&&(l.list?l.list.every(x=>x.r>=12):l.reps>=12);
-  modal(`<div class="row"><h3>Catat: ${esc(name)}</h3><button data-close style="width:auto;background:none;color:#fff;border:0;font-size:1.5rem">×</button></div>
+  rec={i,name,rows,notes:done?(s.notes||''):'',f:done&&s.type==='Failure Set'}}
+const openRec=i=>{loadRec(i);recRender()};
+const setsHtml=()=>`<div class="srow sh"><span>Set</span><span>Beban (kg)</span><span>Rep</span><span>✔</span></div>
+ ${rec.rows.map((x,n)=>`<div class="srow"><span>${n+1}</span><div class="stp"><button data-rc="wm" data-n="${n}">−</button><input type="number" inputmode="decimal" step="any" data-f="w" data-n="${n}" value="${x.w}"><button data-rc="wp" data-n="${n}">+</button></div><div class="stp"><button data-rc="rm" data-n="${n}">−</button><input type="number" inputmode="numeric" data-f="r" data-n="${n}" value="${x.r}"><button data-rc="rp" data-n="${n}">+</button></div><input type="checkbox" data-f="ok" data-n="${n}" ${x.ok?'checked':''}></div>`).join('')}
+ <div class="g2"><button class="btn" data-rc="add">＋ Set</button><button class="btn" data-rc="del">− Hapus set</button></div>`;
+function recRender(){const {name}=rec,l=last(name),pr=Math.max(0,...hist(name).map(e=>e.value)),st=ls('wstep',2.5),up=l&&(l.list?l.list.every(x=>x.r>=12):l.reps>=12);
+  modal(`<div class="row"><h3>Catat: ${esc(name)}</h3><button data-close style="width:auto;background:none;color:inherit;border:0;font-size:1.5rem">×</button></div>
    <div class="mini">Terakhir: ${l?`${sumry(l)} (1RM ≈ ${e1rm(l.value,l.reps)} kg)`:'belum ada catatan'}${pr?` · 🏆 PR ${pr} kg`:''}</div>
    ${up?`<div class="mini pr">💡 Semua rep ≥12, coba naikkan beban ${st} kg.</div>`:''}
-   <div class="srow sh"><span>Set</span><span>Beban (kg)</span><span>Rep</span><span>✔</span></div>
-   ${rows.map((x,n)=>`<div class="srow"><span>${n+1}</span><div class="stp"><button data-rc="wm" data-n="${n}">−</button><input type="number" inputmode="decimal" step="any" data-f="w" data-n="${n}" value="${x.w}"><button data-rc="wp" data-n="${n}">+</button></div><div class="stp"><button data-rc="rm" data-n="${n}">−</button><input type="number" inputmode="numeric" data-f="r" data-n="${n}" value="${x.r}"><button data-rc="rp" data-n="${n}">+</button></div><input type="checkbox" data-f="ok" data-n="${n}" ${x.ok?'checked':''}></div>`).join('')}
-   <div class="g2"><button class="btn" data-rc="add">＋ Set</button><button class="btn" data-rc="del">− Hapus set</button></div>
+   ${setsHtml()}
    <label>Catatan<textarea id="r-n" rows="2">${esc(rec.notes)}</textarea></label>
    <label class="chk"><input id="r-f" type="checkbox" ${rec.f?'checked':''}> 🔥 Failure Set (set terakhir)</label>
    <div class="g2"><button class="btn" data-close>Batal</button><button class="btn pri" id="r-save">Simpan</button></div>`)}
-$('#modal').addEventListener('click',e=>{const b=e.target.closest('[data-rc]');if(!b||!rec)return;
+const rerec=()=>{if(fo){fdir=0;focusRender()}else recRender()};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-rc]');if(!b||!rec)return;
   const n=+b.dataset.n,a=b.dataset.rc,Rw=rec.rows,st=ls('wstep',2.5),num=v=>parseFloat(v)||0,rd=v=>Math.round(v*100)/100;
   if(a==='wm')Rw[n].w=Math.max(0,rd(num(Rw[n].w)-st));else if(a==='wp')Rw[n].w=rd(num(Rw[n].w)+st);
   else if(a==='rm')Rw[n].r=Math.max(0,num(Rw[n].r)-1);else if(a==='rp')Rw[n].r=num(Rw[n].r)+1;
   else if(a==='add'){const z=Rw[Rw.length-1];Rw.push({w:z.w,r:z.r,ok:false})}else if(a==='del'&&Rw.length>1)Rw.pop();
-  recRender()});
-$('#modal').addEventListener('input',e=>{const t=e.target;if(!rec)return;if(t.dataset.f==='w'||t.dataset.f==='r')rec.rows[+t.dataset.n][t.dataset.f]=t.value;else if(t.id==='r-n')rec.notes=t.value});
-$('#modal').addEventListener('change',e=>{const t=e.target;if(!rec)return;
+  rerec()});
+document.addEventListener('input',e=>{const t=e.target;if(!rec)return;if(t.dataset.f==='w'||t.dataset.f==='r')rec.rows[+t.dataset.n][t.dataset.f]=t.value;else if(t.id==='r-n')rec.notes=t.value});
+document.addEventListener('change',e=>{const t=e.target;if(!rec)return;
   if(t.dataset.f==='ok'){rec.rows[+t.dataset.n].ok=t.checked;if(t.checked&&ls('autoTimer',false))startTimer()}else if(t.id==='r-f')rec.f=t.checked});
 function saveRec(){
   let Rw=rec.rows.filter(x=>x.ok);if(!Rw.length)Rw=rec.rows;
   const list=Rw.map(x=>({w:parseFloat(x.w),r:parseInt(x.r)}));
-  if(!list.every(x=>x.w>=0&&x.r>0))return toast('Isi beban & rep dengan angka valid.',true);
+  if(!list.every(x=>x.w>=0&&x.r>0)){toast('Isi beban & rep dengan angka valid.',true);return false}
   const {i,name}=rec,old=hist(name).filter(e=>!onToday(e)),best=Math.max(0,...old.map(e=>e.value)),
-   top=list.reduce((a,b)=>b.w>a.w||(b.w===a.w&&b.r>a.r)?b:a);
-  const entry={date:new Date().toISOString(),sets:list.length,reps:top.r,value:top.w,type:rec.f?'Failure Set':'Set Utama',notes:rec.notes.trim(),list};
-  firstToday();
+   top=list.reduce((a,b)=>b.w>a.w||(b.w===a.w&&b.r>a.r)?b:a),isPr=best>0&&top.w>best;
+  const entry={date:new Date().toISOString(),sets:list.length,reps:top.r,value:top.w,type:rec.f?'Failure Set':'Set Utama',notes:rec.notes.trim(),list,pr:isPr};
+  firstToday();S.daily.start??=entry.date;delete S.daily.end;
   S.history[name]=[...(S.history[name]||[]).filter(e=>!onToday(e)),entry];
   (S.daily.status[day]??={})[i]={status:'completed',...entry};
-  save();closeModal();render();
-  toast(best>0&&top.w>best?'🏆 Rekor beban baru!':'Catatan disimpan!');
-}
+  save();if(!fo)closeModal();render();
+  toast(isPr?'🏆 Rekor beban baru!':'Catatan disimpan!');return true}
+function drawH(m){const h=hh;chart('h',{type:'line',data:{labels:h.map(e=>dstr(new Date(e.date)).slice(5)),datasets:[{data:h.map(e=>m==='r'?e1rm(e.value,e.reps):e.value),borderColor:themed(1),backgroundColor:themed(.2),fill:true,tension:.2}]},
+   options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:tk,grid},y:{ticks:tk,grid}}}})}
 function showHist(i){
-  const name=prog()[day].ex[i],h=[...hist(name)].sort((a,b)=>a.date.localeCompare(b.date));
-  modal(`<div class="row"><h3>Riwayat: ${name}</h3><button data-close style="width:auto;background:none;color:#fff;border:0;font-size:1.5rem">×</button></div>
+  const name=prog()[day].ex[i],h=[...hist(name)].sort((a,b)=>a.date.localeCompare(b.date));hh=h;
+  const pr=h.length?h.reduce((a,b)=>b.value>a.value?b:a):null,b1=h.length?Math.max(...h.map(e=>e1rm(e.value,e.reps))):0,dd=d=>new Date(d).toLocaleDateString('id-ID',{day:'numeric',month:'short'});
+  modal(`<div class="row"><h3>Riwayat: ${esc(name)}</h3><button data-close style="width:auto;background:none;color:inherit;border:0;font-size:1.5rem">×</button></div>
+   ${pr?`<div class="mini">🏆 PR: <b>${pr.value} kg</b> (${dd(pr.date)}) · 1RM terbaik ≈ <b>${b1} kg</b></div><div class="chips"><button data-hm="w" class="on">Beban</button><button data-hm="r">1RM</button></div>`:''}
    <div class="ch" style="height:180px"><canvas id="h"></canvas></div>
    ${h.length?[...h].reverse().map(e=>`<div class="mini"><span class="muted">${new Date(e.date).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}</span><br><b>${sumry(e)}</b> <span class="muted">· 1RM ≈ ${e1rm(e.value,e.reps)}</span>${e.notes?`<br><i class="muted">"${esc(e.notes)}"</i>`:''}</div>`).join(''):'<p class="muted">Belum ada riwayat.</p>'}`);
-  chart('h',{type:'line',data:{labels:h.map(e=>dstr(new Date(e.date)).slice(5)),datasets:[{data:h.map(e=>e.value),borderColor:themed(1),backgroundColor:themed(.2),fill:true,tension:.2}]},
-   options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:tk,grid},y:{ticks:tk,grid}}}});
-}
+  drawH('w')}
+$('#modal').addEventListener('click',e=>{const b=e.target.closest('[data-hm]');if(!b)return;$$('[data-hm]').forEach(x=>x.classList.toggle('on',x===b));drawH(b.dataset.hm)});
+// Mode fokus: satu latihan layar penuh
+function openFocus(){const ex=prog()[day].ex;if(!ex.length)return toast('Tambahkan latihan dulu.',true);fo={};const f=ex.findIndex((_,i)=>!status(day)[i]);fGo(f>-1?f:0,0)}
+function fGo(i,dir){fo.i=i;fdir=dir;loadRec(i);focusRender();$('#focus').classList.remove('hidden')}
+function focusRender(){const F=$('#focus'),y=F.scrollTop,ex=prog()[day].ex,{i}=fo,name=ex[i],l=last(name),pr=Math.max(0,...hist(name).map(e=>e.value)),im=imgOf(name);
+  F.innerHTML=`<div class="fwrap"><div class="row"><button data-fo="x" style="width:auto;padding:8px 14px">✕ Keluar</button><span>Latihan ${i+1} dari ${ex.length}</span></div><div class="bar"><i style="width:${(i+1)/ex.length*100}%"></i></div>
+  <div ${fdir?`class="fslide" style="--d:${fdir*40}px"`:''}><div style="text-align:center">${im?`<img class="fimg" src="${esc(im)}" alt="" onerror="this.style.visibility='hidden'">`:'<div class="ph fimg">🏋️</div>'}<h2>${esc(name)}</h2><div class="muted">${l?'Terakhir: '+sumry(l)+' · 1RM ≈ '+e1rm(l.value,l.reps)+' kg':'Belum ada catatan'}${pr?` · 🏆 PR ${pr} kg`:''}</div></div>${setsHtml()}</div>
+  <div class="g2"><button class="btn" data-fo="prev" ${i?'':'disabled'}>← Sebelumnya</button><button class="btn pri" data-fo="next">${i<ex.length-1?'Berikutnya →':'Selesai ✔'}</button></div></div>`;F.scrollTop=y}
+function closeFocus(){fo=null;rec=null;$('#focus').classList.add('hidden');render()}
+$('#focus').addEventListener('click',e=>{const b=e.target.closest('[data-fo]');if(!b||!fo)return;const a=b.dataset.fo,n=prog()[day].ex.length;
+  if(rec.rows.some(x=>x.ok)&&!saveRec())return;
+  if(a==='x')closeFocus();else if(a==='prev')fo.i>0&&fGo(fo.i-1,-1);
+  else if(fo.i<n-1)fGo(fo.i+1,1);else{const all=Object.keys(status(day)).length===n;closeFocus();if(all)popup()}});
+let tx=null;$('#focus').addEventListener('touchstart',e=>{tx=e.target.closest('input,button')?null:e.touches[0].clientX},{passive:true});
+$('#focus').addEventListener('touchend',e=>{if(tx===null||!fo)return;const dx=e.changedTouches[0].clientX-tx;tx=null;if(Math.abs(dx)>70)$(`#focus [data-fo="${dx<0?'next':'prev'}"]`)?.click()},{passive:true});
 $('#workout').addEventListener('click',e=>{
-  if(e.target.id==='finish')return popup();if(e.target.id==='edit')return openEd();const b=e.target.closest('[data-a]');if(!b)return;const i=+b.dataset.i,name=prog()[day].ex[i];
+  if(e.target.id==='finish')return popup();if(e.target.id==='fstart')return openFocus();if(e.target.id==='edit')return openEd();const b=e.target.closest('[data-a]');if(!b)return;const i=+b.dataset.i,name=prog()[day].ex[i];
   if(b.dataset.a==='open'){const k=day+i;open.has(k)?open.delete(k):open.add(k);renderWorkout()}
   else if(b.dataset.a==='rec')openRec(i);
   else if(b.dataset.a==='hist')showHist(i);
@@ -120,7 +142,7 @@ function renderStats(){
   for(const [n,a] of Object.entries(S.history))for(const e of a){if(typeof e.value!=='number')continue;
     muscleOf(n,S.custom).forEach(m=>m in sc&&sc[m]++);const w=weekStart(e.date);wk[w]=(wk[w]||0)+vol(e)}
   chart('c-muscle',{type:'radar',data:{labels:L,datasets:[{data:L.map(l=>sc[l]),borderColor:themed(1),backgroundColor:themed(.3)}]},
-   options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{r:{angleLines:grid,grid,ticks:{display:false},pointLabels:{color:'#e5e7eb'},beginAtZero:true}}}});
+   options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{r:{angleLines:grid,grid,ticks:{display:false},pointLabels:{color:getComputedStyle(document.body).color},beginAtZero:true}}}});
   const ws=Object.keys(wk).sort().slice(-8);
   chart('c-vol',{type:'bar',data:{labels:ws.map(w=>w.slice(5)),datasets:[{data:ws.map(w=>wk[w]),backgroundColor:themed(.7)}]},
    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:tk,grid},y:{ticks:tk,grid,beginAtZero:true}}}});
@@ -230,11 +252,22 @@ function setChar(k,save=true){sel=k;if(save)localStorage.setItem('char',k);clear
   document.documentElement.style.setProperty('--c',CHARS[cur].theme);renderChars();render()}
 function renderChars(){$('#chars').innerHTML=Object.entries(CHARS).map(([k,c])=>`<div class="pc ${k===sel?'on':''}" data-k="${k}"><img src="${c.profile}" alt=""><b>${c.name}</b></div>`).join('')}
 $('#chars').onclick=e=>{const d=e.target.closest('[data-k]');if(d){setChar(d.dataset.k);toast(CHARS[d.dataset.k].name+' dipilih!')}};
-function popup(){if(!ls('commentary',true))return;const s=CHARS[cur].skins;
-  modal(`<div style="text-align:center"><img src="${s[Math.random()*s.length|0]}" style="width:190px;height:190px;object-fit:cover;border-radius:50%;border:4px solid rgb(var(--c))"><p><i>${QUOTES[Math.random()*QUOTES.length|0]}</i></p><button class="btn" data-close>Tutup</button></div>`)}
+function popup(){S.daily.end=new Date().toISOString();save();
+  const st=Object.values(status(day)).filter(x=>x.status==='completed'),v=st.reduce((a,x)=>a+vol(x),0),s=CHARS[cur].skins,
+   m=S.daily.start?Math.max(1,Math.round((Date.parse(S.daily.end)-Date.parse(S.daily.start))/6e4)):0;
+  modal(`<div style="text-align:center">${ls('commentary',true)&&s.length?`<img src="${s[Math.random()*s.length|0]}" style="width:150px;height:150px;object-fit:cover;border-radius:50%;border:4px solid rgb(var(--c))">`:''}<h2>Latihan Selesai! 💪</h2><p><i>${QUOTES[Math.random()*QUOTES.length|0]}</i></p></div>
+   <div class="g3 stat"><div><b>⏱ ${m?m+' mnt':'–'}</b><small>durasi</small></div><div><b>📦 ${fv(v)}</b><small>volume</small></div><div><b>🏆 ${st.filter(x=>x.pr).length}</b><small>PR</small></div></div><button class="btn pri" data-close>Tutup</button>`);renderWorkout()}
 function weekly(){const ws=weekStart(new Date()),pw=weekStart(new Date(Date.now()-7*864e5));if(localStorage.getItem('lastWeekly')===ws)return;
   let tot=0,days=new Set(),cnt={};
   for(const [n,a] of Object.entries(S.history))for(const e of a){if(typeof e.value!=='number'||weekStart(e.date)!==pw)continue;tot+=vol(e);days.add(dstr(new Date(e.date)));cnt[n]=(cnt[n]||0)+e.sets}
   localStorage.setItem('lastWeekly',ws);if(!days.size)return;const fav=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];
   modal(`<div style="text-align:center"><img src="${CHARS[cur].profile}" style="width:110px;height:110px;object-fit:cover;border-radius:50%;border:4px solid rgb(var(--c))"><h2>Kerja Bagus Minggu Lalu!</h2></div><div class="mini">🗓️ ${days.size} sesi</div><div class="mini">🏋️ ${tot.toLocaleString('id-ID')} kg total beban</div><div class="mini">💪 Favorit: ${fav}</div><button class="btn pri" data-close>Lanjutkan! 🔥</button>`)}
 setChar(sel,false);init(()=>{if(localStorage.getItem('pv')!=='2'){localStorage.setItem('pv','2');S.program={'Day 1':{title:'',ex:[]}};S.plan={start:null,cycle:[]};S.daily.status={};save()}render();if(!wkDone){wkDone=1;weekly()}});
+
+// Tema & ukuran huruf
+const applyTheme=()=>{const t=ls('theme','dark'),L=t==='light'||(t==='auto'&&matchMedia('(prefers-color-scheme: light)').matches);
+  document.documentElement.classList.toggle('light',L);document.documentElement.style.setProperty('--fs',ls('fs',16)+'px');
+  $$('#th button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));$$('#fs button').forEach(b=>b.classList.toggle('on',+b.dataset.f===ls('fs',16)))};
+$('#th').onclick=e=>{const b=e.target.closest('[data-t]');if(b){lset('theme',b.dataset.t);applyTheme();render()}};
+$('#fs').onclick=e=>{const b=e.target.closest('[data-f]');if(b){lset('fs',+b.dataset.f);applyTheme()}};
+matchMedia('(prefers-color-scheme: light)').addEventListener?.('change',applyTheme);applyTheme();
