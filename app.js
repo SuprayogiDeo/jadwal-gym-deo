@@ -284,7 +284,7 @@ function weekly(){const ws=weekStart(new Date()),pw=weekStart(new Date(Date.now(
   for(const [n,a] of Object.entries(S.history))for(const e of a){if(typeof e.value!=='number'||weekStart(e.date)!==pw)continue;tot+=vol(e);days.add(dstr(new Date(e.date)));cnt[n]=(cnt[n]||0)+e.sets}
   localStorage.setItem('lastWeekly',ws);if(!days.size)return;const fav=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];
   modal(`<div style="text-align:center"><img src="${CHARS[cur].profile}" style="width:110px;height:110px;object-fit:cover;border-radius:50%;border:4px solid rgb(var(--c))"><h2>Kerja Bagus Minggu Lalu!</h2></div><div class="mini">🗓️ ${days.size} sesi</div><div class="mini">🏋️ ${tot.toLocaleString('id-ID')} kg total beban</div><div class="mini">💪 Favorit: ${fav}</div><button class="btn pri" data-close>Lanjutkan! 🔥</button>`)}
-setChar(sel,false);init(()=>{if(localStorage.getItem('pv')!=='2'){localStorage.setItem('pv','2');S.program={'Day 1':{title:'',ex:[]}};S.plan={start:null,cycle:[]};S.daily.status={};save()}render();if(!wkDone){wkDone=1;weekly()}});
+setChar(sel,false);init(()=>{render();if(!wkDone){wkDone=1;weekly()}});
 
 // Tema & ukuran huruf
 const applyTheme=()=>{const t=ls('theme','dark'),L=t==='light'||(t==='auto'&&matchMedia('(prefers-color-scheme: light)').matches);
