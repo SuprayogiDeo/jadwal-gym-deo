@@ -17,6 +17,8 @@ export const BANK={
   Adductors:['Adduction'],
   Calves:['Calf Raises','Seated Calf Raise']},
  Core:{Core:['Plank','Crunch','Leg Raise','Cable Crunch','Russian Twist']}};
+// Hanya latihan yang punya gambar (IMG) yang tampil di bank. Tambah gambar di IMG -> latihan otomatis muncul.
+for(const [c,subs] of Object.entries(BANK)){for(const [s,l] of Object.entries(subs)){subs[s]=l.filter(n=>IMG[n]);if(!subs[s].length)delete subs[s]}if(!Object.keys(subs).length)delete BANK[c]}
 // subgrup -> label otot untuk grafik rangkuman
 export const SUBM={Chest:['Chest'],Shoulders:['Shoulders'],Triceps:['Arms'],Back:['Back'],'Rear Delt':['Back','Shoulders'],Biceps:['Arms'],Quads:['Legs'],Hamstrings:['Legs','Glutes'],Glutes:['Glutes'],Adductors:['Legs'],Calves:['Legs'],Core:['Core']};
 export const MUSCLE={};for(const c of Object.values(BANK))for(const [s,l] of Object.entries(c))l.forEach(n=>MUSCLE[n]=SUBM[s]);

@@ -10,6 +10,10 @@ const lset=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 const hist=n=>(S.history[n]||[]).filter(e=>typeof e.value==='number');
 const last=n=>[...hist(n)].sort((a,b)=>b.date.localeCompare(a.date))[0];
 const onToday=e=>dstr(new Date(e.date))===today();
+const open=new Set(),vol=e=>e.list?e.list.reduce((a,x)=>a+x.w*x.r,0):e.value*e.sets*e.reps;
+const sumry=e=>{if(!e.list)return `${e.sets}${e.type==='Failure Set'?'🔥':''} set × ${e.reps} rep × ${e.value} kg`;
+ const same=e.list.every(x=>x.w===e.list[0].w);
+ return (same?`${e.list[0].w} kg × ${e.list.map(x=>x.r).join('/')}`:e.list.map(x=>`${x.w}×${x.r}`).join(' · ')+' kg')+(e.type==='Failure Set'?' 🔥':'')};
 const status=d=>S.daily.status[d]||{};
 const fmt=l=>`${String(Math.floor(l/60)).padStart(2,'0')}:${String(l%60).padStart(2,'0')}`;
 const grid={color:'rgba(255,255,255,.1)'},tk={color:'#9ca3af'};
@@ -24,6 +28,7 @@ function render(){
   if(page==='stats')renderStats();if(page==='cal')renderCal();if(page==='body')renderBody();
 }
 function renderWorkout(){
+  if(!dk().length){S.program={'Day 1':{title:'',ex:[]}};save()}
   const ks=dk(),st0=sched(today());
   if(!prog()[day])day=ks.includes(st0)?st0:(ks[0]||'');
   $('#days').innerHTML=ks.map(d=>{const L=prog()[d].ex.length,full=L>0&&Object.keys(status(d)).length===L;
@@ -33,11 +38,13 @@ function renderWorkout(){
   const {title,ex}=prog()[day],st=status(day),n=Object.keys(st).length;
   $('#workout').innerHTML=banner+`<div class="row"><h2>${esc(title||day)} ${CHARS[cur].emo}</h2><button id="edit" class="btn" style="width:auto;padding:6px 12px">✏️ Edit</button></div>`+(ex.length?`<div class="row"><span>Progres Hari Ini</span><span>${n}/${ex.length}</span></div><div class="bar"><i style="width:${n/ex.length*100}%"></i></div>`:'<p class="muted">Belum ada latihan. Tap ✏️ Edit untuk memilih dari bank latihan.</p>')+
    ex.map((name,i)=>{const s=st[i];let info='';
-    if(s?.status==='completed')info=`<b style="color:#34d399">✅ ${s.sets}${s.type==='Failure Set'?'🔥':''} set × ${s.reps} rep × ${s.value} kg</b>`;
-    else if(s)info='<b style="color:#fbbf24">❌ Dilewati</b>';
-    const acts=s?`<button data-a="hist" data-i="${i}">Riwayat</button><button class="" data-a="rec" data-i="${i}" style="background:#2563eb">Ubah</button><button data-a="undo" data-i="${i}" style="background:#dc2626">Urungkan</button>`
+    if(s?.status==='completed'&&!open.has(day+i))return `<div class="ex fold" data-a="open" data-i="${i}"><span>✅ <b>${esc(name)}</b> · ${sumry(s)}</span><span>▾</span></div>`;
+    if(s?.status==='completed')info=`<b style="color:#34d399">✅ ${sumry(s)}</b>`;
+    else if(!s){const l=last(name),pr=Math.max(0,...hist(name).map(e=>e.value));info=`<span class="muted">${l?'Terakhir: '+sumry(l)+(pr?` · 🏆 ${pr} kg`:''):'Belum ada catatan'}</span>`}
+    else if(s.status==='skipped')info='<b style="color:#fbbf24">❌ Dilewati</b>';
+    const acts=s?`<button data-a="hist" data-i="${i}">Riwayat</button>${s.status==='completed'?`<button data-a="open" data-i="${i}">Lipat</button>`:''}<button class="" data-a="rec" data-i="${i}" style="background:#2563eb">Ubah</button><button data-a="undo" data-i="${i}" style="background:#dc2626">Urungkan</button>`
       :`<button data-a="hist" data-i="${i}">Riwayat</button><button data-a="rec" data-i="${i}" style="background:#059669">Catat</button><button data-a="skip" data-i="${i}" style="background:#d97706">Lewati</button>`;
-    return `<div class="ex"><img loading="lazy" src="${imgOf(name)}" alt="" onerror="this.style.visibility='hidden'"><div class="btns"><h4>${esc(name)}</h4>${info}<div class="acts">${acts}</div></div></div>`}).join('')+(ex.length?`<button id="finish" class="btn ok" ${n<ex.length?'disabled':''}>Selesaikan Latihan Hari Ini</button>`:'');
+    const im=imgOf(name);return `<div class="ex">${im?`<img loading="lazy" src="${esc(im)}" alt="" onerror="this.style.visibility='hidden'">`:'<div class="ph">🏋️</div>'}<div class="btns"><h4>${esc(name)}</h4>${im?'':`<a class="muted" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(name+' exercise form')}">▶ Lihat contoh gerakan</a><br>`}${info}<div class="acts">${acts}</div></div></div>`}).join('')+(ex.length?`<button id="finish" class="btn ok" ${n<ex.length?'disabled':''}>Selesaikan Latihan Hari Ini</button>`:'');
 }
 function firstToday(){ // streak naik sekali per hari
   if(Object.values(S.daily.status).some(d=>Object.keys(d).length))return;
@@ -50,38 +57,53 @@ const modal=h=>{$('#modal-body').innerHTML=h;$('#modal').classList.remove('hidde
 const closeModal=()=>{$('#modal').classList.add('hidden');charts.h?.destroy()};
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal'||e.target.dataset.close!==undefined)closeModal()});
 
-function openRec(i){
-  const name=prog()[day].ex[i],l=last(name);rec={i,name};
-  modal(`<h3>Catat: ${name}</h3><div class="mini">Terakhir: ${l?`${l.sets} × ${l.reps} × ${l.value} kg (1RM ≈ ${e1rm(l.value,l.reps)} kg)`:'belum ada catatan'}</div>
-   ${l&&l.reps>=12?'<div class="mini pr">💡 Reps terakhir ≥12, coba naikkan beban 2,5 kg.</div>':''}
-   <div class="g3"><label>Set<input id="r-s" type="number" value="${l?.sets??''}"></label><label>Rep<input id="r-r" type="number" value="${l?.reps??''}"></label><label>Beban (kg)<input id="r-w" type="number" step="0.5" value="${l?.value??''}"></label></div>
-   <label>Catatan<textarea id="r-n" rows="2"></textarea></label>
-   <label class="chk"><input id="r-f" type="checkbox"> 🔥 Failure Set</label>
-   <div class="g2"><button class="btn" data-close>Batal</button><button class="btn pri" id="r-save">Simpan</button></div>`);
-}
+function openRec(i){const name=prog()[day].ex[i],s=status(day)[i],done=s?.status==='completed',l=done?s:last(name);
+  const rows=l?(l.list?l.list.map(x=>({w:x.w,r:x.r,ok:done})):Array.from({length:l.sets||1},()=>({w:l.value,r:l.reps,ok:done}))):[{w:'',r:'',ok:false}];
+  rec={i,name,rows,notes:done?(s.notes||''):'',f:done&&s.type==='Failure Set'};recRender()}
+function recRender(){const {name,rows}=rec,l=last(name),pr=Math.max(0,...hist(name).map(e=>e.value)),st=ls('wstep',2.5),up=l&&(l.list?l.list.every(x=>x.r>=12):l.reps>=12);
+  modal(`<div class="row"><h3>Catat: ${esc(name)}</h3><button data-close style="width:auto;background:none;color:#fff;border:0;font-size:1.5rem">×</button></div>
+   <div class="mini">Terakhir: ${l?`${sumry(l)} (1RM ≈ ${e1rm(l.value,l.reps)} kg)`:'belum ada catatan'}${pr?` · 🏆 PR ${pr} kg`:''}</div>
+   ${up?`<div class="mini pr">💡 Semua rep ≥12, coba naikkan beban ${st} kg.</div>`:''}
+   <div class="srow sh"><span>Set</span><span>Beban (kg)</span><span>Rep</span><span>✔</span></div>
+   ${rows.map((x,n)=>`<div class="srow"><span>${n+1}</span><div class="stp"><button data-rc="wm" data-n="${n}">−</button><input type="number" inputmode="decimal" step="any" data-f="w" data-n="${n}" value="${x.w}"><button data-rc="wp" data-n="${n}">+</button></div><div class="stp"><button data-rc="rm" data-n="${n}">−</button><input type="number" inputmode="numeric" data-f="r" data-n="${n}" value="${x.r}"><button data-rc="rp" data-n="${n}">+</button></div><input type="checkbox" data-f="ok" data-n="${n}" ${x.ok?'checked':''}></div>`).join('')}
+   <div class="g2"><button class="btn" data-rc="add">＋ Set</button><button class="btn" data-rc="del">− Hapus set</button></div>
+   <label>Catatan<textarea id="r-n" rows="2">${esc(rec.notes)}</textarea></label>
+   <label class="chk"><input id="r-f" type="checkbox" ${rec.f?'checked':''}> 🔥 Failure Set (set terakhir)</label>
+   <div class="g2"><button class="btn" data-close>Batal</button><button class="btn pri" id="r-save">Simpan</button></div>`)}
+$('#modal').addEventListener('click',e=>{const b=e.target.closest('[data-rc]');if(!b||!rec)return;
+  const n=+b.dataset.n,a=b.dataset.rc,Rw=rec.rows,st=ls('wstep',2.5),num=v=>parseFloat(v)||0,rd=v=>Math.round(v*100)/100;
+  if(a==='wm')Rw[n].w=Math.max(0,rd(num(Rw[n].w)-st));else if(a==='wp')Rw[n].w=rd(num(Rw[n].w)+st);
+  else if(a==='rm')Rw[n].r=Math.max(0,num(Rw[n].r)-1);else if(a==='rp')Rw[n].r=num(Rw[n].r)+1;
+  else if(a==='add'){const z=Rw[Rw.length-1];Rw.push({w:z.w,r:z.r,ok:false})}else if(a==='del'&&Rw.length>1)Rw.pop();
+  recRender()});
+$('#modal').addEventListener('input',e=>{const t=e.target;if(!rec)return;if(t.dataset.f==='w'||t.dataset.f==='r')rec.rows[+t.dataset.n][t.dataset.f]=t.value;else if(t.id==='r-n')rec.notes=t.value});
+$('#modal').addEventListener('change',e=>{const t=e.target;if(!rec)return;
+  if(t.dataset.f==='ok'){rec.rows[+t.dataset.n].ok=t.checked;if(t.checked&&ls('autoTimer',false))startTimer()}else if(t.id==='r-f')rec.f=t.checked});
 function saveRec(){
-  const sets=parseInt($('#r-s').value),reps=parseInt($('#r-r').value),value=parseFloat($('#r-w').value);
-  if(!(sets>0&&reps>0&&value>=0))return toast('Isi semua kolom dengan angka valid.',true);
-  const {i,name}=rec,old=hist(name).filter(e=>!onToday(e)),best=Math.max(0,...old.map(e=>e.value));
-  const entry={date:new Date().toISOString(),sets,reps,value,type:$('#r-f').checked?'Failure Set':'Set Utama',notes:$('#r-n').value.trim()};
+  let Rw=rec.rows.filter(x=>x.ok);if(!Rw.length)Rw=rec.rows;
+  const list=Rw.map(x=>({w:parseFloat(x.w),r:parseInt(x.r)}));
+  if(!list.every(x=>x.w>=0&&x.r>0))return toast('Isi beban & rep dengan angka valid.',true);
+  const {i,name}=rec,old=hist(name).filter(e=>!onToday(e)),best=Math.max(0,...old.map(e=>e.value)),
+   top=list.reduce((a,b)=>b.w>a.w||(b.w===a.w&&b.r>a.r)?b:a);
+  const entry={date:new Date().toISOString(),sets:list.length,reps:top.r,value:top.w,type:rec.f?'Failure Set':'Set Utama',notes:rec.notes.trim(),list};
   firstToday();
   S.history[name]=[...(S.history[name]||[]).filter(e=>!onToday(e)),entry];
   (S.daily.status[day]??={})[i]={status:'completed',...entry};
   save();closeModal();render();
-  toast(best>0&&value>best?'🏆 Rekor beban baru!':'Catatan disimpan!');
-  if(ls('autoTimer',false))startTimer();
+  toast(best>0&&top.w>best?'🏆 Rekor beban baru!':'Catatan disimpan!');
 }
 function showHist(i){
   const name=prog()[day].ex[i],h=[...hist(name)].sort((a,b)=>a.date.localeCompare(b.date));
   modal(`<div class="row"><h3>Riwayat: ${name}</h3><button data-close style="width:auto;background:none;color:#fff;border:0;font-size:1.5rem">×</button></div>
    <div class="ch" style="height:180px"><canvas id="h"></canvas></div>
-   ${h.length?[...h].reverse().map(e=>`<div class="mini"><span class="muted">${new Date(e.date).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}</span><br><b>${e.sets}${e.type==='Failure Set'?'🔥':''} × ${e.reps} × ${e.value} kg</b> <span class="muted">· 1RM ≈ ${e1rm(e.value,e.reps)}</span>${e.notes?`<br><i class="muted">"${esc(e.notes)}"</i>`:''}</div>`).join(''):'<p class="muted">Belum ada riwayat.</p>'}`);
+   ${h.length?[...h].reverse().map(e=>`<div class="mini"><span class="muted">${new Date(e.date).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}</span><br><b>${sumry(e)}</b> <span class="muted">· 1RM ≈ ${e1rm(e.value,e.reps)}</span>${e.notes?`<br><i class="muted">"${esc(e.notes)}"</i>`:''}</div>`).join(''):'<p class="muted">Belum ada riwayat.</p>'}`);
   chart('h',{type:'line',data:{labels:h.map(e=>dstr(new Date(e.date)).slice(5)),datasets:[{data:h.map(e=>e.value),borderColor:themed(1),backgroundColor:themed(.2),fill:true,tension:.2}]},
    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:tk,grid},y:{ticks:tk,grid}}}});
 }
 $('#workout').addEventListener('click',e=>{
   if(e.target.id==='finish')return popup();if(e.target.id==='edit')return openEd();const b=e.target.closest('[data-a]');if(!b)return;const i=+b.dataset.i,name=prog()[day].ex[i];
-  if(b.dataset.a==='rec')openRec(i);
+  if(b.dataset.a==='open'){const k=day+i;open.has(k)?open.delete(k):open.add(k);renderWorkout()}
+  else if(b.dataset.a==='rec')openRec(i);
   else if(b.dataset.a==='hist')showHist(i);
   else if(b.dataset.a==='skip'){if(!confirm('Lewati latihan ini?'))return;firstToday();(S.daily.status[day]??={})[i]={status:'skipped'};save();render()}
   else if(b.dataset.a==='undo'){if(!confirm('Hapus catatan hari ini untuk latihan ini?'))return;
@@ -96,7 +118,7 @@ $('#days').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
 function renderStats(){
   const L=['Arms','Back','Chest','Core','Legs','Glutes','Shoulders'],sc=Object.fromEntries(L.map(l=>[l,0])),wk={};
   for(const [n,a] of Object.entries(S.history))for(const e of a){if(typeof e.value!=='number')continue;
-    muscleOf(n,S.custom).forEach(m=>m in sc&&sc[m]++);const w=weekStart(e.date);wk[w]=(wk[w]||0)+e.value*e.sets*e.reps}
+    muscleOf(n,S.custom).forEach(m=>m in sc&&sc[m]++);const w=weekStart(e.date);wk[w]=(wk[w]||0)+vol(e)}
   chart('c-muscle',{type:'radar',data:{labels:L,datasets:[{data:L.map(l=>sc[l]),borderColor:themed(1),backgroundColor:themed(.3)}]},
    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{r:{angleLines:grid,grid,ticks:{display:false},pointLabels:{color:'#e5e7eb'},beginAtZero:true}}}});
   const ws=Object.keys(wk).sort().slice(-8);
@@ -173,6 +195,7 @@ const wm=$('#w-m'),wsec=$('#w-s');
 const saveT=()=>lset('timer',{m:Math.round(wm.scrollTop/44),s:Math.round(wsec.scrollTop/44)});
 let wt;[wm,wsec].forEach(c=>c.addEventListener('scroll',()=>{clearTimeout(wt);wt=setTimeout(saveT,150)}));
 const setWheel=()=>requestAnimationFrame(()=>{const t=ls('timer',{m:1,s:30});wm.scrollTop=t.m*44;wsec.scrollTop=t.s*44});
+$('#w-step').value=ls('wstep',2.5);$('#w-step').onchange=e=>lset('wstep',Math.max(.25,parseFloat(e.target.value)||2.5));
 $('#t-auto').onchange=e=>lset('autoTimer',e.target.checked);
 $('#name-save').onclick=()=>{const v=$('#name').value.trim();v?localStorage.setItem('gymUsername',v):localStorage.removeItem('gymUsername');render();toast('Nama disimpan!')};
 $('#exp-json').onclick=()=>download(`gym-backup-${today()}.json`,JSON.stringify(S),'application/json');
@@ -211,7 +234,7 @@ function popup(){if(!ls('commentary',true))return;const s=CHARS[cur].skins;
   modal(`<div style="text-align:center"><img src="${s[Math.random()*s.length|0]}" style="width:190px;height:190px;object-fit:cover;border-radius:50%;border:4px solid rgb(var(--c))"><p><i>${QUOTES[Math.random()*QUOTES.length|0]}</i></p><button class="btn" data-close>Tutup</button></div>`)}
 function weekly(){const ws=weekStart(new Date()),pw=weekStart(new Date(Date.now()-7*864e5));if(localStorage.getItem('lastWeekly')===ws)return;
   let tot=0,days=new Set(),cnt={};
-  for(const [n,a] of Object.entries(S.history))for(const e of a){if(typeof e.value!=='number'||weekStart(e.date)!==pw)continue;tot+=e.value*e.sets*e.reps;days.add(dstr(new Date(e.date)));cnt[n]=(cnt[n]||0)+e.sets}
+  for(const [n,a] of Object.entries(S.history))for(const e of a){if(typeof e.value!=='number'||weekStart(e.date)!==pw)continue;tot+=vol(e);days.add(dstr(new Date(e.date)));cnt[n]=(cnt[n]||0)+e.sets}
   localStorage.setItem('lastWeekly',ws);if(!days.size)return;const fav=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];
   modal(`<div style="text-align:center"><img src="${CHARS[cur].profile}" style="width:110px;height:110px;object-fit:cover;border-radius:50%;border:4px solid rgb(var(--c))"><h2>Kerja Bagus Minggu Lalu!</h2></div><div class="mini">🗓️ ${days.size} sesi</div><div class="mini">🏋️ ${tot.toLocaleString('id-ID')} kg total beban</div><div class="mini">💪 Favorit: ${fav}</div><button class="btn pri" data-close>Lanjutkan! 🔥</button>`)}
-setChar(sel,false);init(()=>{render();if(!wkDone){wkDone=1;weekly()}});
+setChar(sel,false);init(()=>{if(localStorage.getItem('pv')!=='2'){localStorage.setItem('pv','2');S.program={'Day 1':{title:'',ex:[]}};S.plan={start:null,cycle:[]};S.daily.status={};save()}render();if(!wkDone){wkDone=1;weekly()}});
