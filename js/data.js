@@ -1,6 +1,8 @@
 const G='https://fitnessprogramer.com/wp-content/uploads/';
 export const IMG={'Lat Pull Down':'2021/02/Lat-Pulldown.gif','Rowing':'2021/02/Seated-Cable-Row.gif','Back Extension':'2021/06/seated-back-extension.gif','Face Pull':'2021/02/Face-Pull.gif','Bar Overhead':'2021/04/Cable-Rope-Overhead-Triceps-Extension.gif','Pushdown Overhand':'2021/02/Pushdown.gif','Reverse Grip Pushdown':'2021/06/Reverse-Grip-Pushdown.gif','Bench Press':'2021/02/Barbell-Bench-Press.gif','Fly Machine':'2021/02/Pec-Deck-Fly.gif','High to Low Cable':'2021/02/High-Cable-Crossover.gif','Preacher Curl':'2021/02/Dumbbell-Preacher-Curl.gif','Seated DB Curl':'2021/02/Seated-Incline-Dumbbell-Curl.gif','Hammer Curl':'2021/02/Hammer-Curl.gif','Shoulder Press':'2021/02/Dumbbell-Shoulder-Press.gif','Machine Lateral Raise':'2021/06/Lateral-Raise-Machine.gif','Squat Smith Machine':'2024/10/smith-machine-squat.gif','Adduction':'2021/02/HIP-ADDUCTION-MACHINE.gif','Leg Press':'2015/11/Leg-Press.gif','Calf Raises':'2022/04/Standing-Barbell-Calf-Raise.gif'};
 export const imgUrl=n=>IMG[n]?G+IMG[n]:'';
+// gambar lokal: img/<nama-latihan>.gif (diunduh dengan download-gif.py), cadangan ke URL luar
+export const imgLocal=n=>IMG[n]?`img/${n.toLowerCase().replace(/[^a-z0-9]+/g,'-')}.gif`:'';
 export const BANK={
  Push:{
   Chest:['Bench Press','Incline Bench Press','DB Bench Press','Incline DB Press','Chest Press Machine','Fly Machine','High to Low Cable','Low to High Cable','Cable Fly','Push Up'],
