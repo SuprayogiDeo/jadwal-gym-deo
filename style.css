@@ -1,0 +1,29 @@
+*{box-sizing:border-box}:root{--c:250,204,21}
+body{margin:0;font-family:system-ui,sans-serif;background:radial-gradient(circle at top,rgba(var(--c),.2),#111827 60%) fixed #111827;color:#d1d5db;padding:16px 16px calc(85px + env(safe-area-inset-bottom));overscroll-behavior:none}
+main,header{max-width:720px;margin:auto}header{text-align:center}h1,h2,h3{color:#fff}.hidden{display:none!important}
+.card{background:rgba(17,24,39,.85);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:16px}
+#days{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:12px}
+#days button{padding:14px 6px;border-radius:10px;border:2px solid transparent;background:#1f2937;color:#f1f5f9}
+#days .on{border-color:rgb(var(--c))}#days .done{color:#34d399;text-decoration:line-through}
+.btn,button,input,select,textarea{font:inherit}
+.btn,.row button{display:block;width:100%;margin:6px 0;padding:10px;border:0;border-radius:8px;background:#374151;color:#fff;font-weight:600;text-align:center;cursor:pointer}
+.ok{background:#059669}.bad{background:#dc2626}.warn{background:#d97706}.pri{background:rgb(var(--c));color:#111}
+input,select,textarea{width:100%;padding:8px;border-radius:8px;border:1px solid #4b5563;background:#374151;color:#fff}
+label{display:block;font-size:.85rem;margin:8px 0}.chk{display:flex;gap:8px;align-items:center}.chk input{width:auto}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}.row button{width:44px}
+.ex{display:flex;gap:12px;padding:12px;margin-bottom:12px;border:1px solid #4b5563;border-radius:10px;background:rgba(0,0,0,.25)}
+.ex img{width:84px;height:84px;object-fit:cover;border-radius:8px;background:#374151}.ex h4{margin:0 0 4px;color:rgb(var(--c))}.ex .btns{flex:1}
+.ex .acts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}.ex .acts button{padding:8px 2px;font-size:.8rem;border:0;border-radius:6px;color:#fff;background:#374151}
+.bar{height:8px;background:#374151;border-radius:9px;margin:6px 0 16px}.bar i{display:block;height:100%;border-radius:9px;background:rgb(var(--c));transition:width .4s}
+.ch{position:relative;height:260px;margin:12px 0}.calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.calgrid div{height:36px;display:flex;align-items:center;justify-content:center;border-radius:50%;font-size:.85rem}
+.calgrid .w{background:rgba(var(--c),.7);color:#111;font-weight:700}.calgrid .t{outline:2px solid rgb(var(--c))}.calgrid .n{color:#9ca3af;font-weight:600}
+#tabs{position:fixed;inset:auto 0 0;display:flex;background:rgba(17,24,39,.92);backdrop-filter:blur(10px);border-top:1px solid #374151;padding-bottom:env(safe-area-inset-bottom);z-index:10}
+#tabs button{flex:1;height:60px;background:none;border:0;font-size:1.5rem;opacity:.5}#tabs .on{opacity:1}
+#fab{position:fixed;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));min-width:60px;height:60px;border-radius:30px;border:0;background:rgb(var(--c));color:#111;font-weight:700;z-index:11}
+#toast{position:fixed;left:50%;bottom:calc(140px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:10px 18px;border-radius:8px;background:#059669;color:#fff;opacity:0;transition:.3s;pointer-events:none;z-index:50}
+#toast.show{opacity:1}#toast.err{background:#dc2626}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;z-index:40;padding:16px}.overlay .card{width:100%;max-width:440px;max-height:90vh;overflow:auto;background:#1f2937}
+.pr{color:#fbbf24}.muted{color:#9ca3af;font-size:.85rem}.mini{background:rgba(0,0,0,.3);border-radius:8px;padding:8px;margin:6px 0}
+.pc{display:flex;align-items:center;gap:12px;padding:10px;margin:10px 0;border:2px solid #4b5563;border-radius:12px;cursor:pointer}.pc.on{border-color:rgb(var(--c));box-shadow:0 0 12px rgba(var(--c),.5)}.pc img{width:72px;height:72px;border-radius:50%;object-fit:cover;pointer-events:none}.pc b{pointer-events:none}
