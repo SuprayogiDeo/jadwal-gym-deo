@@ -27,11 +27,11 @@ function render(){
   $('#streak').textContent=S.streak.count>0?`| 🔥 ${S.streak.count} Hari`:'';
   $('#title').textContent='Jadwal Gym '+(localStorage.getItem('gymUsername')||'Deo');
   renderWorkout();
-  if(page==='set')renderAcct();if(page==='stats')renderStats();if(page==='cal')renderCal();if(page==='body')renderBody();
+  renderSess();if(page==='set')renderAcct();if(page==='stats')renderStats();if(page==='cal')renderCal();if(page==='body')renderBody();
 }
 const summ=()=>{const st=Object.values(status(day)).filter(x=>x.status==='completed'),v=st.reduce((a,x)=>a+vol(x),0),
   m=S.daily.start?Math.max(1,Math.round(((S.daily.end?Date.parse(S.daily.end):Date.now())-Date.parse(S.daily.start))/6e4)):0;
-  return `<div class="g3 stat"><div><b>⏱ ${m?m+' mnt':'–'}</b><small>durasi</small></div><div><b>📦 ${fv(v)}</b><small>volume</small></div><div><b>🏆 ${st.filter(x=>x.pr).length}</b><small>PR hari ini</small></div></div><button id="fstart" class="btn pri">▶ Mulai Mode Fokus</button>`};
+  return `<div class="g3 stat"><div><b>⏱ ${S.daily.start&&!S.daily.end&&!ls('showTimer',false)?'berjalan':m?m+' mnt':'–'}</b><small>durasi</small></div><div><b>📦 ${fv(v)}</b><small>volume</small></div><div><b>🏆 ${st.filter(x=>x.pr).length}</b><small>PR hari ini</small></div></div><button id="fstart" class="btn pri">▶ Mulai Mode Fokus</button>`};
 function renderWorkout(){
   if(!dk().length){S.program={'Day 1':{title:'',ex:[]}};save()}
   const ks=dk(),st0=sched(today());
@@ -58,7 +58,7 @@ function firstToday(){ // streak naik sekali per hari
   if(diff===null||(diff>1&&!gapRest()))S.streak.count=1;else if(diff>=1)S.streak.count++;else if(!S.streak.count)S.streak.count=1;
   S.streak.lastDate=t;
 }
-const modal=h=>{$('#modal-body').innerHTML=h;$('#modal').classList.remove('hidden')};
+const modal=(h,wide)=>{$('#modal-body').innerHTML=h;$('#modal').classList.toggle('wide',!!wide);$('#modal').classList.remove('hidden')};
 const closeModal=()=>{$('#modal').classList.add('hidden');charts.h?.destroy()};
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal'||e.target.dataset.close!==undefined)closeModal()});
 
@@ -160,7 +160,7 @@ function drawProg(){const n=$('#st-ex').value,h=n?[...hist(n)].sort((a,b)=>a.dat
   chart('c-prog',{type:'line',data:{labels:h.map(e=>dstr(new Date(e.date)).slice(5)),datasets:[{label:'Beban teratas',data:h.map(e=>e.value),borderColor:themed(1),tension:.2},{label:'1RM',data:h.map(e=>e1rm(e.value,e.reps)),borderColor:'#34d399',tension:.2}]},
    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:tk.color}}},scales:{x:{ticks:tk,grid},y:{ticks:tk,grid}}}})}
 $('#st-ex').onchange=drawProg;
-function renderAcct(){const u=getUser();$('#acct').textContent=!u?'Menyambungkan…':u.isAnonymous?'Belum masuk (data hanya terikat ke browser ini)':'Masuk: '+(u.email||'Google');$('#login').textContent=u&&!u.isAnonymous?'Keluar':'Masuk dengan Google'}
+function renderAcct(){const u=getUser();$('#acct').textContent=!u?'Menyambungkan…':u.isAnonymous?'Belum masuk (data hanya terikat ke browser ini)':'Masuk: '+(u.email||'Google');$('#login').textContent='Masuk dengan Google';$('#login').classList.toggle('hidden',!!(u&&!u.isAnonymous))}
 $('#login').onclick=async()=>{const u=getUser();try{
   if(u&&!u.isAnonymous){if(confirm('Keluar dari akun?'))await logout();return}
   await loginGoogle();save();renderAcct();toast('Berhasil masuk!')}catch(e){console.error(e);toast('Login gagal: '+(e.code||e.message),true)}};
@@ -187,14 +187,21 @@ $('#b-save').onclick=()=>{const t=S.body[today()]??={};BK.forEach(k=>{const v=pa
 let ed=null,sc=null;
 const bankList=(c,s)=>[...BANK[c][s],...Object.entries(S.custom).filter(([,v])=>v.cat===c&&v.sub===s).map(([n])=>n)];
 function openEd(){const o=prog()[day];ed={title:o.title,ex:[...o.ex],cat:'Push',sub:null};edRender()}
-function edRender(){const c=ed.cat,ss=Object.keys(BANK[c]),s=ed.sub=ss.includes(ed.sub)?ed.sub:ss[0];
- modal(`<h3>Edit ${esc(day)}</h3><label>Nama Day<input id="e-t" value="${esc(ed.title)}" placeholder="mis. Chest & Tricep"></label>
- <h4>Latihan di Day ini (${ed.ex.length})</h4>${ed.ex.map((n,i)=>`<div class="row mini"><span>${esc(n)}</span><span style="display:flex;gap:4px"><button data-e="up" data-i="${i}">↑</button><button data-e="dn" data-i="${i}">↓</button><button data-e="rm" data-i="${i}">✕</button></span></div>`).join('')||'<p class="muted">Belum ada. Pilih dari bank di bawah.</p>'}
- <h4>Bank Latihan</h4><div class="chips">${Object.keys(BANK).map(k=>`<button data-e="cat" data-v="${k}" class="${k===c?'on':''}">${k}</button>`).join('')}</div>
- <div class="chips">${ss.map(k=>`<button data-e="sub" data-v="${esc(k)}" class="${k===s?'on':''}">${esc(k)}</button>`).join('')}</div>
- ${bankList(c,s).map(n=>`<div class="row mini"><span>${esc(n)}</span><button data-e="tg" data-n="${esc(n)}" style="width:48px">${ed.ex.includes(n)?'✓':'＋'}</button></div>`).join('')}
- <input id="e-n" placeholder="Latihan lain di ${esc(s)} (opsional)"><input id="e-i" placeholder="URL gambar/GIF (opsional)"><button class="btn" data-e="add">+ Tambah ke bank &amp; Day ini</button>
- <div class="g2"><button class="btn" data-close>Batal</button><button class="btn pri" data-e="save">Simpan</button></div><button class="btn" data-e="copy">📋 Salin jadi Day baru</button><button class="btn bad" data-e="del">Hapus Day ini</button>`)}
+function edRender(){const c=ed.cat,ss=Object.keys(BANK[c]),s=ed.sub=ss.includes(ed.sub)?ed.sub:ss[0],y=$('.eb')?.scrollTop||0;
+ modal(`<div class="eh"><div><small>Edit hari</small><h3>${esc(day)}</h3></div><button class="x" data-close>×</button></div>
+ <div class="eb">
+  <div class="sec"><label>Nama Day<input id="e-t" value="${esc(ed.title)}" placeholder="mis. Chest &amp; Tricep"></label></div>
+  <div class="sec"><div class="st">Latihan di Day ini <span class="badge">${ed.ex.length}</span></div>
+   ${ed.ex.map((n,i)=>`<div class="erow"><span class="num">${i+1}</span><span class="nm">${esc(n)}</span><span class="ctl"><button data-e="up" data-i="${i}">↑</button><button data-e="dn" data-i="${i}">↓</button><button data-e="rm" data-i="${i}">✕</button></span></div>`).join('')||'<p class="muted">Belum ada. Pilih dari bank di bawah.</p>'}</div>
+  <div class="sec"><div class="st">Bank Latihan</div>
+   <div class="lbl">Kategori</div><div class="seg">${Object.keys(BANK).map(k=>`<button data-e="cat" data-v="${k}" class="${k===c?'on':''}">${k}</button>`).join('')}</div>
+   <div class="lbl">Otot</div><div class="subs">${ss.map(k=>`<button data-e="sub" data-v="${esc(k)}" class="${k===s?'on':''}">${esc(k)}</button>`).join('')}</div>
+   <div class="bgrid">${bankList(c,s).map(n=>{const on=ed.ex.includes(n);return `<button class="bi ${on?'on':''}" data-e="tg" data-n="${esc(n)}"><span>${on?'✓':'＋'}</span>${esc(n)}</button>`}).join('')}</div>
+   <details class="more"><summary>＋ Latihan buatan sendiri di ${esc(s)}</summary><input id="e-n" placeholder="Nama latihan"><input id="e-i" placeholder="URL gambar/GIF, mis. img/nama.gif"><button class="btn" data-e="add">Tambah ke bank &amp; Day ini</button></details></div>
+  <div class="acts2"><button class="btn" data-e="copy">📋 Salin jadi Day baru</button><button class="btn bad" data-e="del">🗑 Hapus Day</button></div>
+ </div>
+ <div class="ef"><button class="btn" data-close>Batal</button><button class="btn pri" data-e="save">Simpan</button></div>`,true);
+ const eb=$('.eb');if(eb)eb.scrollTop=y}
 function saveEd(){
   const old=prog()[day],st=status(day),ns={};ed.ex.forEach((n,i)=>{const j=old.ex.indexOf(n);if(j>-1&&st[j])ns[i]=st[j]});
   S.program=structuredClone(prog());S.program[day]={title:ed.title.trim(),ex:ed.ex};S.daily.status[day]=ns;save();closeModal();render();toast('Day disimpan!')}
@@ -274,17 +281,19 @@ function setChar(k,save=true){sel=k;if(save)localStorage.setItem('char',k);clear
   document.documentElement.style.setProperty('--c',CHARS[cur].theme);renderChars();render()}
 function renderChars(){$('#chars').innerHTML=Object.entries(CHARS).map(([k,c])=>`<div class="pc ${k===sel?'on':''}" data-k="${k}"><img src="${c.profile}" alt=""><b>${c.name}</b></div>`).join('')}
 $('#chars').onclick=e=>{const d=e.target.closest('[data-k]');if(d){setChar(d.dataset.k);toast(CHARS[d.dataset.k].name+' dipilih!')}};
-function popup(){S.daily.end=new Date().toISOString();save();
-  const st=Object.values(status(day)).filter(x=>x.status==='completed'),v=st.reduce((a,x)=>a+vol(x),0),s=CHARS[cur].skins,
-   m=S.daily.start?Math.max(1,Math.round((Date.parse(S.daily.end)-Date.parse(S.daily.start))/6e4)):0;
+function endSess(){S.daily.end=new Date().toISOString();save();render()}
+function popup(){const st=Object.values(status(day)).filter(x=>x.status==='completed'),v=st.reduce((a,x)=>a+vol(x),0),s=CHARS[cur].skins,d=S.daily,live=d.start&&!d.end,
+   m=d.start?Math.max(1,Math.round(((d.end?Date.parse(d.end):Date.now())-Date.parse(d.start))/6e4)):0;
   modal(`<div style="text-align:center">${ls('commentary',true)&&s.length?`<img src="${s[Math.random()*s.length|0]}" style="width:150px;height:150px;object-fit:cover;border-radius:50%;border:4px solid rgb(var(--c))">`:''}<h2>Latihan Selesai! 💪</h2><p><i>${QUOTES[Math.random()*QUOTES.length|0]}</i></p></div>
-   <div class="g3 stat"><div><b>⏱ ${m?m+' mnt':'–'}</b><small>durasi</small></div><div><b>📦 ${fv(v)}</b><small>volume</small></div><div><b>🏆 ${st.filter(x=>x.pr).length}</b><small>PR</small></div></div><button class="btn pri" data-close>Tutup</button>`);renderWorkout()}
+   <div class="g3 stat"><div><b>⏱ ${m?m+' mnt':'–'}</b><small>durasi</small></div><div><b>📦 ${fv(v)}</b><small>volume</small></div><div><b>🏆 ${st.filter(x=>x.pr).length}</b><small>PR</small></div></div>
+   ${live?'<button class="btn pri" id="p-end">✔ Selesai, akhiri sesi gym</button><button class="btn" data-close>Lanjut Day lain (sesi tetap jalan)</button>':'<button class="btn pri" data-close>Tutup</button>'}`)}
+$('#modal').addEventListener('click',e=>{if(e.target.id==='p-end'){endSess();closeModal();toast('Sesi gym selesai 💪')}});
 function weekly(){const ws=weekStart(new Date()),pw=weekStart(new Date(Date.now()-7*864e5));if(localStorage.getItem('lastWeekly')===ws)return;
   let tot=0,days=new Set(),cnt={};
   for(const [n,a] of Object.entries(S.history))for(const e of a){if(typeof e.value!=='number'||weekStart(e.date)!==pw)continue;tot+=vol(e);days.add(dstr(new Date(e.date)));cnt[n]=(cnt[n]||0)+e.sets}
   localStorage.setItem('lastWeekly',ws);if(!days.size)return;const fav=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];
   modal(`<div style="text-align:center"><img src="${CHARS[cur].profile}" style="width:110px;height:110px;object-fit:cover;border-radius:50%;border:4px solid rgb(var(--c))"><h2>Kerja Bagus Minggu Lalu!</h2></div><div class="mini">🗓️ ${days.size} sesi</div><div class="mini">🏋️ ${tot.toLocaleString('id-ID')} kg total beban</div><div class="mini">💪 Favorit: ${fav}</div><button class="btn pri" data-close>Lanjutkan! 🔥</button>`)}
-setChar(sel,false);init(()=>{if(localStorage.getItem('pv')!=='2'){localStorage.setItem('pv','2');S.program={'Day 1':{title:'',ex:[]}};S.plan={start:null,cycle:[]};S.daily.status={};save()}render();if(!wkDone){wkDone=1;weekly()}});
+setChar(sel,false);init(()=>{render();if(!wkDone){wkDone=1;weekly()}});
 
 // Tema & ukuran huruf
 const applyTheme=()=>{const t=ls('theme','dark'),L=t==='light'||(t==='auto'&&matchMedia('(prefers-color-scheme: light)').matches);
@@ -293,3 +302,16 @@ const applyTheme=()=>{const t=ls('theme','dark'),L=t==='light'||(t==='auto'&&mat
 $('#th').onclick=e=>{const b=e.target.closest('[data-t]');if(b){lset('theme',b.dataset.t);applyTheme();render()}};
 $('#fs').onclick=e=>{const b=e.target.closest('[data-f]');if(b){lset('fs',+b.dataset.f);applyTheme()}};
 matchMedia('(prefers-color-scheme: light)').addEventListener?.('change',applyTheme);applyTheme();
+
+// Tombol sesi gym di pojok atas: durasi dihitung dari saat ditekan
+const fmtT=ms=>{const s=Math.max(0,Math.floor(ms/1000)),q=n=>String(n).padStart(2,'0'),h=s/3600|0;return (h?h+':':'')+q((s%3600)/60|0)+':'+q(s%60)};
+function renderSess(){const b=$('#sess'),d=S.daily;if(!b||!d)return;
+  if(!d.start){b.textContent='▶ Mulai Gym';b.className=''}
+  else if(!d.end){b.textContent=ls('showTimer',false)?'⏱ '+fmtT(Date.now()-Date.parse(d.start)):'● Sesi berjalan';b.className='on'}
+  else{b.textContent='✔ '+Math.max(1,Math.round((Date.parse(d.end)-Date.parse(d.start))/6e4))+' mnt';b.className='fin'}}
+$('#sess').onclick=()=>{const d=S.daily;
+  if(d.start&&!d.end){if(confirm('Akhiri sesi gym sekarang?')){endSess();toast('Sesi gym selesai 💪')}return}
+  if(d.end&&!confirm('Mulai sesi baru?'))return;
+  d.start=new Date().toISOString();delete d.end;save();render();toast('Sesi dimulai. Semangat! 💪')};
+$('#t-show').checked=ls('showTimer',false);$('#t-show').onchange=e=>{lset('showTimer',e.target.checked);renderSess()};
+setInterval(renderSess,1000);renderSess();
